@@ -12,12 +12,13 @@ Chỉ chạy sau khi chủ dự án duyệt và triển khai đúng bản Worker
 
 1. Giữ FastAPI và tunnel hoạt động. Mở [cửa hàng DEV](https://hoangdzstore-dev.pages.dev), đăng nhập tài khoản thử nghiệm, mở DevTools → Network và bật Preserve log.
 2. Thêm sản phẩm, vào Checkout, điền địa chỉ, chọn VNPAY và kênh QR. Chỉ nhấn tiếp tục một lần. Nếu REVIEW, chờ xét duyệt theo quy trình và tiếp tục đúng đơn. Nếu DENY, dừng. Không ép quyết định.
-3. Trong yêu cầu điều hướng tới sandbox.vnpayment.vn, kiểm tra riêng tham số vnp_BankCode bằng mục Query String Parameters. QR phải là VNPAYQR. Nếu cổng báo lỗi, ghi mã lỗi và dừng, không bỏ tham số để thử lại.
-4. Quan sát trang đầu và các lựa chọn đổi phương thức do cổng cung cấp. QR chỉ đạt nếu quét QR được và không thể chuyển sang nhập thẻ hoặc thanh toán bằng tài khoản. Logo ngân hàng hỗ trợ quét QR chưa chứng minh có thể đổi phương thức.
+3. Trong yêu cầu điều hướng tới sandbox.vnpayment.vn, kiểm tra mục Query String Parameters. Sau khi triển khai bản hoàn tác, lựa chọn QR phải **không có** vnp_BankCode. Không tự chỉnh URL đã ký.
+4. Ghi nhận các lựa chọn cổng hiển thị, đặc biệt có QR hay không. Đây là trang chọn phương thức, không bảo đảm khóa QR. Nếu cổng báo lỗi, ghi mã lỗi và dừng.
 5. Thoát bằng nút huỷ của cổng nếu có. Dùng giỏ thử khác cho ATM để không tiếp tục nhầm đơn QR. Lặp lại bước 2–4 với ATM. Mã phải là VNBANK. Ghi rõ có thể chuyển sang thẻ quốc tế hoặc QR hay không. VNBANK bao gồm cả thẻ ATM và tài khoản ngân hàng nội địa theo [tài liệu VNPAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
 6. Nếu chưa quan sát đủ hoặc có thể đổi kênh, giữ nguyên xét duyệt. Không kết luận đã khóa chỉ dựa trên URL hoặc kiểm thử chữ ký.
 
 | Kênh | Thời điểm / đơn DEV | Mã gửi | Trang đầu / có thể đổi sang | IPN / Return đã xác minh | Kết luận |
 |---|---|---|---|---|---|
-| QR | — | — | — | — | Chưa thử |
+| QR trực tiếp | DEV trước hoàn tác | VNPAYQR | Người thử ghi nhận lỗi 76 | Chưa có bằng chứng IPN | Bị từ chối |
+| QR qua trang chọn phương thức | — | Không gửi | — | — | Chờ triển khai và thử lại |
 | ATM | — | — | — | — | Chưa thử |

@@ -2478,8 +2478,15 @@ describe("Cloudflare Worker API", () => {
       body: JSON.stringify({ order_id: order.order_id })
     }, token));
     const parameters = readVnpayParameters(new URL(payment.payment_url).searchParams)!;
-    expect(parameters.vnp_BankCode).toBe(channel);
     expect(await verifyVnpaySignature(parameters, vnpayTestSecret)).toBe(true);
+    if (channel === "VNPAYQR") {
+      expect(parameters).not.toHaveProperty("vnp_BankCode");
+      expect(await verifyVnpaySignature({
+        ...parameters, vnp_BankCode: "VNPAYQR"
+      }, vnpayTestSecret)).toBe(false);
+      return;
+    }
+    expect(parameters.vnp_BankCode).toBe(channel);
     const { vnp_BankCode, ...withoutChannel } = parameters;
     expect(await verifyVnpaySignature(withoutChannel, vnpayTestSecret)).toBe(false);
     expect(await verifyVnpaySignature({

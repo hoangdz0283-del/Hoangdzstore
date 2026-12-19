@@ -2224,7 +2224,8 @@ async function createVnpayPayment(
     vnp_CreateDate: hanoiDate(createdAt),
     vnp_ExpireDate: hanoiDate(expiresAt),
     vnp_IpAddr: clientIp,
-    ...(channel ? { vnp_BankCode: channel } : {}),
+    // Sandbox rejects VNPAYQR (76). Let the hosted gateway offer eligible methods.
+    ...(channel && channel !== "VNPAYQR" ? { vnp_BankCode: channel } : {}),
     vnp_ReturnUrl: returnUrl.toString()
   };
   return {
