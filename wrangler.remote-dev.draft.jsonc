@@ -19,7 +19,7 @@
   ],
   "vars": {
     "CORS_ORIGINS": "https://hoangdzstore-dev.pages.dev,https://c36bc618.hoangdzstore-dev.pages.dev",
-    "FRAUDGUARD_API_URL": "https://replace-with-your-dev-tunnel.invalid",
+    "FRAUDGUARD_API_URL": "https://populations-generic-lists-mailing.trycloudflare.com",
     "ANALYTICS_MODE": "demo",
     "DEMO_CHECKOUT_MODE": "true",
     "CHECKOUT_WRITE_FREEZE": "false",
