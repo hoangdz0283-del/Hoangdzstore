@@ -1,0 +1,240 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import {
+  APPROVED_DEV_MIGRATIONS,
+  assertBackupOutsideRepository,
+  DEV_BACKUP_TARGET,
+  getPagesDevConfigError,
+  getPendingMigrationNames,
+  getRemoteDevConfigError,
+  isApprovedDevMigrationBatch,
+  verifyBackupArtifact,
+  verifyEncryptedBackupArtifact,
+} from "./dev_remote_safety.mjs";
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const scriptsDirectory = dirname(fileURLToPath(import.meta.url));
+const temporaryDirectory = mkdtempSync(join(tmpdir(), "hoangdz-remote-safety-tests-"));
+const environmentKeys = [
+  "HOANGDZ_CONFIRM_ZERO_COST",
+  "HOANGDZ_APPLY_DEV_MIGRATIONS",
+  "HOANGDZ_DEV_D1_BACKUP",
+  "HOANGDZ_DEV_D1_BACKUP_ARCHIVE",
+  "HOANGDZ_ALLOW_PRODUCTION_DEPLOY",
+];
+const originalEnvironment = Object.fromEntries(
+  environmentKeys.map(key => [key, process.env[key]])
+);
+
+function readJsonc(path) {
+  return JSON.parse(readFileSync(path, "utf8").replace(/^\s*\/\/.*$/gm, ""));
+}
+
+function setTestEnvironment(values) {
+  for (const key of environmentKeys) {
+    if (Object.hasOwn(values, key)) {
+      if (values[key] === undefined) delete process.env[key];
+      else process.env[key] = values[key];
+    } else {
+      delete process.env[key];
+    }
+  }
+}
+
+function writeManifest(backupPath, overrides = {}) {
+  const hash = createHash("sha256").update(readFileSync(backupPath)).digest("hex");
+  writeFileSync(`${backupPath}.verified.json`, JSON.stringify({
+    ...DEV_BACKUP_TARGET,
+    backupPath: resolve(backupPath),
+    sha256: hash,
+    restoredToLocal: true,
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  }), { flag: "w" });
+}
+
+function runBlockedScript(name, env, expectedMessage) {
+  const childEnvironment = { ...process.env };
+  for (const key of environmentKeys) {
+    if (Object.hasOwn(env, key) && env[key] !== undefined) childEnvironment[key] = env[key];
+    else delete childEnvironment[key];
+  }
+  const result = spawnSync(process.execPath, [
+    join(scriptsDirectory, name),
+  ], {
+    cwd: projectRoot,
+    env: childEnvironment,
+    encoding: "utf8",
+    timeout: 15_000,
+  });
+  const output = `${result.stdout || ""}\n${result.stderr || ""}`;
+  assert.notEqual(result.status, 0, `${name} unexpectedly passed its guard`);
+  assert.match(output, expectedMessage, `${name} did not report the expected guard`);
+}
+
+try {
+  const remoteConfig = readJsonc(join(projectRoot, "wrangler.remote-dev.draft.jsonc"));
+  const productionConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.jsonc"), "utf8"));
+  const pagesConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.pages-dev.jsonc"), "utf8"));
+  assert.equal(getRemoteDevConfigError(remoteConfig, productionConfig), null);
+  assert.equal(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: {
+      ...remoteConfig.vars,
+      CORS_ORIGINS: "https://hoangdzstore-dev.pages.dev,https://0314a60a.hoangdzstore-dev.pages.dev",
+    },
+  }, productionConfig), null);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: { ...remoteConfig.vars, CORS_ORIGINS: "*" },
+  }, productionConfig), /exact DEV Pages origin/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: {
+      ...remoteConfig.vars,
+      CORS_ORIGINS: "https://hoangdzstore-dev.pages.dev,https://unrecognized.pages.dev",
+    },
+  }, productionConfig), /exact DEV Pages origin/);
+  assert.match(getRemoteDevConfigError(
+    { ...remoteConfig, account_id: "00000000000000000000000000000000" },
+    productionConfig
+  ), /account_id/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    d1_databases: [{
+      ...remoteConfig.d1_databases[0],
+      database_id: "00000000-0000-4000-8000-000000000001",
+    }],
+  }, productionConfig), /D1 ID/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    name: "production-worker",
+  }, productionConfig), /Worker name/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: { ...remoteConfig.vars, RESEARCH_CARD_3DS: "false" },
+  }, productionConfig), /approved DEV-only/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: { ...remoteConfig.vars, VNPAY_ENABLED: "false" },
+  }, productionConfig), /approved DEV-only/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: { ...remoteConfig.vars, VNPAY_RETURN_URL: "https://example.com/" },
+  }, productionConfig), /approved DEV-only/);
+  assert.match(getRemoteDevConfigError({
+    ...remoteConfig,
+    vars: { ...remoteConfig.vars, VNPAY_IPN_URL: "https://example.com/api/payments/vnpay/ipn" },
+  }, productionConfig), /approved DEV-only/);
+  assert.notEqual(getRemoteDevConfigError(productionConfig, productionConfig), null);
+  assert.equal(getPagesDevConfigError(pagesConfig, DEV_BACKUP_TARGET.accountId), null);
+  assert.match(getPagesDevConfigError(pagesConfig, "00000000000000000000000000000000"), /account ID/);
+  assert.match(getPagesDevConfigError({ ...pagesConfig, name: "production-pages" }, DEV_BACKUP_TARGET.accountId), /Pages project/);
+  assert.deepEqual(getPendingMigrationNames("No migrations to apply!"), []);
+  assert.deepEqual(getPendingMigrationNames("Unapplied: 0007_vnpay_sandbox_transactions.sql"), ["0007_vnpay_sandbox_transactions.sql"]);
+  assert.equal(getPendingMigrationNames("Unexpected ledger output"), null);
+  assert.equal(isApprovedDevMigrationBatch([...APPROVED_DEV_MIGRATIONS]), true);
+  assert.equal(isApprovedDevMigrationBatch(APPROVED_DEV_MIGRATIONS.slice(1)), true);
+  assert.equal(isApprovedDevMigrationBatch(APPROVED_DEV_MIGRATIONS.slice(-1)), true);
+  assert.equal(isApprovedDevMigrationBatch(APPROVED_DEV_MIGRATIONS.slice(0, -1)), false);
+  assert.equal(isApprovedDevMigrationBatch(APPROVED_DEV_MIGRATIONS.slice(1, -1)), false);
+  assert.equal(isApprovedDevMigrationBatch([...APPROVED_DEV_MIGRATIONS].reverse()), false);
+  assert.equal(isApprovedDevMigrationBatch([...APPROVED_DEV_MIGRATIONS, APPROVED_DEV_MIGRATIONS[11]]), false);
+  const migrationFiles = readdirSync(join(projectRoot, "workers", "migrations"))
+    .filter(name => /^\d{4}_.*\.sql$/.test(name) &&
+      Number(name.slice(0, 4)) >= 7 && Number(name.slice(0, 4)) <= 18)
+    .sort();
+  assert.deepEqual(migrationFiles, [...APPROVED_DEV_MIGRATIONS]);
+  assert.throws(() => assertBackupOutsideRepository(join(projectRoot, "README.md")), /outside the repository/);
+  console.log("PASS target validation: rejects wrong account, Worker, Pages, D1, and production config.");
+
+  setTestEnvironment({});
+  await assert.rejects(verifyBackupArtifact(), /Set HOANGDZ_DEV_D1_BACKUP/);
+  const missingBackup = join(temporaryDirectory, "missing.sql");
+  process.env.HOANGDZ_DEV_D1_BACKUP = missingBackup;
+  await assert.rejects(verifyBackupArtifact());
+
+  const backupPath = join(temporaryDirectory, "fixture.sql");
+  const validFixtureSql = `
+CREATE TABLE products (id INTEGER PRIMARY KEY);
+CREATE TABLE users (id INTEGER PRIMARY KEY);
+CREATE TABLE orders (id INTEGER PRIMARY KEY);
+CREATE TABLE order_items (id INTEGER PRIMARY KEY);
+INSERT INTO products VALUES (1);
+INSERT INTO users VALUES (1);
+INSERT INTO orders VALUES (1);
+INSERT INTO order_items VALUES (1);
+`;
+  writeFileSync(backupPath, validFixtureSql);
+  process.env.HOANGDZ_DEV_D1_BACKUP = backupPath;
+  await assert.rejects(verifyBackupArtifact());
+  writeManifest(backupPath, { restoredToLocal: false });
+  await assert.rejects(verifyBackupArtifact(), /verification is missing/);
+  writeManifest(backupPath, { accountId: "00000000000000000000000000000000" });
+  await assert.rejects(verifyBackupArtifact(), /verification is missing/);
+  writeManifest(backupPath, { databaseId: "00000000-0000-4000-8000-000000000001" });
+  await assert.rejects(verifyBackupArtifact(), /verification is missing/);
+  writeManifest(backupPath, { sha256: "not-the-backup-hash" });
+  await assert.rejects(verifyBackupArtifact(), /verification is missing/);
+
+  writeFileSync(backupPath, "THIS IS NOT VALID D1 SQL;\n");
+  writeManifest(backupPath);
+  await assert.rejects(verifyBackupArtifact(), /isolated local restore validation/);
+  writeFileSync(backupPath, validFixtureSql);
+  writeManifest(backupPath);
+  assert.equal(await verifyBackupArtifact(), resolve(backupPath));
+  assert.equal(existsSync(`${backupPath}.verified.json`), true);
+  writeFileSync(backupPath, " -- tampered after verification\n", { flag: "a" });
+  await assert.rejects(verifyBackupArtifact(), /verification is missing/);
+  console.log("PASS backup guard: rejects missing/invalid/tampered artifacts and independently restores valid synthetic SQL locally.");
+
+  setTestEnvironment({});
+  await assert.rejects(verifyEncryptedBackupArtifact(), /Set HOANGDZ_DEV_D1_BACKUP_ARCHIVE/);
+  const archivePath = join(temporaryDirectory, "fixture.aes256");
+  const archiveBytes = Buffer.concat([Buffer.from("HDZDBK01"), Buffer.from("fixture encrypted payload")]);
+  writeFileSync(archivePath, archiveBytes);
+  const archiveManifest = {
+    format: "HDZDBK01",
+    cipher: "AES-256-GCM",
+    kdf: "scrypt N=32768 r=8 p=1",
+    archivePath: resolve(archivePath),
+    archiveBytes: archiveBytes.length,
+    archiveSha256: createHash("sha256").update(archiveBytes).digest("hex"),
+    restoredToIsolatedLocalDb: true,
+    ...DEV_BACKUP_TARGET,
+  };
+  writeFileSync(`${archivePath}.verified.json`, JSON.stringify(archiveManifest));
+  process.env.HOANGDZ_DEV_D1_BACKUP_ARCHIVE = archivePath;
+  assert.equal(await verifyEncryptedBackupArtifact(), resolve(archivePath));
+  writeFileSync(archivePath, Buffer.concat([archiveBytes, Buffer.from("tampered")]));
+  await assert.rejects(verifyEncryptedBackupArtifact(), /verification is missing/);
+  console.log("PASS encrypted backup guard: validates the existing AES archive metadata/hash without exporting or decrypting it.");
+
+  runBlockedScript("backup_d1_dev.mjs", {}, /Blocked remote D1 backup/);
+  runBlockedScript("migrate_d1_dev.mjs", {
+    HOANGDZ_CONFIRM_ZERO_COST: "1",
+  }, /Migration blocked/);
+  runBlockedScript("deploy_worker_dev.mjs", {
+    HOANGDZ_CONFIRM_ZERO_COST: "1",
+  }, /Set HOANGDZ_DEV_D1_BACKUP_ARCHIVE/);
+  runBlockedScript("deploy_pages_dev.mjs", {
+    HOANGDZ_CONFIRM_ZERO_COST: "1",
+  }, /Set HOANGDZ_DEV_D1_BACKUP_ARCHIVE/);
+  runBlockedScript("check_worker_deploy.mjs", {}, /Production deployment blocked/);
+  console.log("PASS deploy guards: missing approvals or verified backup stop before Wrangler; production requires a separate explicit release flag.");
+} finally {
+  setTestEnvironment(originalEnvironment);
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+}

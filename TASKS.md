@@ -1,0 +1,23 @@
+# TASKS
+
+- [x] Giữ nguyên storefront HoangDZStore và thương hiệu FraudGuard AI.
+- [x] Tách Admin khỏi Customer tại `/admin`; xác thực quyền phía Worker.
+- [x] Kết nối Worker/D1 với FraudGuard, PostgreSQL, Neo4j, checkpoint GraphSAGE và Mailpit.
+- [x] Thực thi ALLOW, CHALLENGE, REVIEW và DENY; không đưa điểm rủi ro ra Customer.
+- [x] Loại form thẻ/simulator; thêm VNPAY hosted checkout có điều kiện, ký URL và xác minh IPN phía Worker.
+- [x] Kiểm tra callback sai chữ ký/số tiền, idempotency, success/failure, payment state và adaptive risk sau lần thanh toán thất bại bằng test fixtures.
+- [x] Kiểm tra Email OTP qua Mailpit và Admin review approve/reject cùng audit.
+- [x] Tạo `start-local.ps1` kiểm tra cấu hình, migration, model, database, Worker, Pages và UTF-8.
+- [x] Kiểm tra 34 sản phẩm qua API và phân trang/lazy-load catalog trên DOM.
+- [ ] Kiểm thử Checkout redirect/return với merchant VNPAY Sandbox thật và IPN HTTPS công khai.
+- [x] Dừng Pages preview dư trên `5502`/`5503`; giữ `5501`/`8787`. Không dừng listener `5500` vì chưa xác định chủ sở hữu.
+- [x] Cập nhật tiến độ, báo cáo kiểm thử và giới hạn còn tồn tại.
+- [ ] Kiểm thử Passkey ceremony trên browser với credential/thiết bị thật.
+- [x] Mặc định VNPAY disabled; chỉ hiện Customer option khi cấu hình hợp lệ; cấm Admin tự đánh dấu đơn VNPAY đã trả.
+- [ ] Triển khai QueryDR/đối soát tự động sau khi xác minh signing contract chính thức.
+- [ ] Tích hợp Stripe Test Mode nếu có cấu hình/ủy quyền; hiện chưa triển khai.
+- [ ] Tái tạo tự nhiên quyết định DENY tự động qua checkout live; hiện được kiểm tra bằng API tests và từ chối Admin.
+- [ ] Hoàn thiện/kiểm chứng graph visualization và các báo cáo đánh giá mô hình nghiên cứu trong Admin.
+- [ ] Kiểm thử CRUD sản phẩm/khách hàng đầy đủ qua Admin UI (đã thử sửa sản phẩm hiện có với payload không đổi; chưa kiểm tra create/toggle/customer update).
+- [x] Loại dropdown thẻ thử nghiệm và hoàn thiện 3DS mô phỏng trên cửa sổ xác thực; reset phiên thẻ khi thất bại/hủy, giữ giỏ và địa chỉ.
+- [ ] Kiểm chứng Playwright thực tế cho toàn bộ success/failure/cancel 3DS trên trình duyệt.

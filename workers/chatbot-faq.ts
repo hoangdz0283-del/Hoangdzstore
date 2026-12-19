@@ -18,12 +18,12 @@ export const chatbotFaqs: ChatbotFaq[] = [
   {
     id: "payment",
     keywords: ["thanh toán", "cod", "chuyển khoản", "ngân hàng"],
-    answer: "HOANGDZ STORE hỗ trợ COD và chuyển khoản thủ công. Đơn chuyển khoản giữ trạng thái chưa thanh toán cho đến khi Admin xác nhận; hệ thống không tự giả lập thanh toán."
+    answer: "HOANGDZ STORE hỗ trợ thanh toán khi nhận hàng (COD), chuyển khoản thủ công và thanh toán mô phỏng trong môi trường local. Giao dịch mô phỏng không thu tiền thật."
   },
   {
     id: "purchase",
     keywords: ["cách mua", "cach mua", "hướng dẫn mua", "huong dan mua", "đặt hàng", "dat hang", "mua hàng", "mua hang"],
-    answer: "Bạn chọn sản phẩm, thêm vào giỏ, đăng nhập, kiểm tra giỏ và điền địa chỉ nhận hàng. Ở bước đặt hàng, chọn COD hoặc chuyển khoản thủ công rồi xác nhận đơn."
+    answer: "Bạn chọn sản phẩm, thêm vào giỏ, đăng nhập, kiểm tra giỏ và điền địa chỉ nhận hàng. Ở bước đặt hàng, chọn một phương thức thanh toán đang khả dụng rồi xác nhận đơn."
   },
   {
     id: "warranty",

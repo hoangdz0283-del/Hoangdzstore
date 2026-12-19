@@ -3,14 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:api": "wrangler dev --local",
+    "dev:api": "wrangler dev --local --config wrangler.dev.jsonc",
     "dev:api:isolated": "wrangler dev --local --config wrangler.dev.jsonc",
     "dev:api:demo": "wrangler dev --local --config wrangler.dev.jsonc",
     "typecheck": "tsc --noEmit",
     "test:api": "vitest run",
+    "test:utf8": "node scripts/test_utf8_content.mjs",
     "deploy:api": "node scripts/check_worker_deploy.mjs && wrangler deploy",
-    "d1:local:migrate": "wrangler d1 migrations apply hoangdzstore-db --local",
-    "pages:build": "node scripts/build_pages.mjs"
+    "deploy:api:dev": "node scripts/deploy_worker_dev.mjs",
+    "d1:backup:dev": "node scripts/backup_d1_dev.mjs",
+    "d1:local:migrate": "wrangler d1 migrations apply hoangdzstore-local --local --config wrangler.dev.jsonc",
+    "d1:migrate:dev": "node scripts/migrate_d1_dev.mjs",
+    "pages:build": "node scripts/build_pages.mjs",
+    "pages:deploy:dev": "node scripts/deploy_pages_dev.mjs",
+    "test:dev-safety:local": "node scripts/test_dev_safety_guards.mjs",
+    "test:d1:local-safety": "node scripts/test_d1_local_safety.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3"

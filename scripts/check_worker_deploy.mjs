@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 
+if (process.env.HOANGDZ_ALLOW_PRODUCTION_DEPLOY !== "YES") {
+  console.error("Production deployment blocked. Set HOANGDZ_ALLOW_PRODUCTION_DEPLOY=YES only for an explicitly approved production release.");
+  process.exit(1);
+}
+
 const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
 const database = config.d1_databases?.find(binding => binding.binding === "DB");
 

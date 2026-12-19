@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b57d0">
+    <meta name="description" content="Thông tin chi tiết sản phẩm tại FraudGuard AI.">
+    <title>Chi tiết sản phẩm | FraudGuard AI</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="product-page-body">
+    <header class="product-page-header">
+        <a class="product-page-brand" href="index.html" aria-label="FraudGuard AI - Trang chủ">
+            <span class="product-page-brand-mark" aria-hidden="true">H</span>
+            <span>FraudGuard AI</span>
+        </a>
+        <nav aria-label="Điều hướng sản phẩm">
+            <a href="index.html#products">Tiếp tục mua sắm</a>
+            <a href="index.html#cart">Giỏ hàng</a>
+        </nav>
+    </header>
+
+    <main class="product-page-shell">
+        <nav id="product-breadcrumb" class="product-breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <span>Đang tải sản phẩm</span>
+        </nav>
+
+        <div id="product-page-state" class="product-page-state" role="status" aria-live="polite">
+            Đang tải thông tin sản phẩm...
+        </div>
+
+        <article id="product-detail-page" class="product-detail-page" hidden>
+            <section class="product-detail-top">
+                <div class="product-detail-gallery">
+                    <button id="product-image-zoom" class="product-main-image" type="button"
+                        aria-label="Phóng to ảnh sản phẩm">
+                        <img id="product-main-image" src="" alt="">
+                        <span aria-hidden="true">Phóng to ảnh</span>
+                    </button>
+                </div>
+                <section class="product-purchase-panel" aria-labelledby="product-name">
+                    <p id="product-category" class="product-detail-category"></p>
+                    <p id="product-brand" class="product-detail-brand"></p>
+                    <h1 id="product-name"></h1>
+                    <p id="product-code" class="product-detail-code"></p>
+                    <div class="product-detail-price">
+                        <strong id="product-price"></strong>
+                        <del id="product-original-price" hidden></del>
+                        <span id="product-sale-badge" hidden></span>
+                    </div>
+                    <p id="product-stock" class="product-detail-stock"></p>
+                    <p id="product-description" class="product-detail-description"></p>
+                    <label class="product-quantity-control" for="product-quantity">
+                        Số lượng
+                        <input id="product-quantity" type="number" min="1" max="1" value="1" inputmode="numeric">
+                    </label>
+                    <div class="product-purchase-actions">
+                        <button id="product-add-to-cart" class="secondary-button" type="button">
+                            Thêm vào giỏ hàng
+                        </button>
+                        <button id="product-buy-now" class="primary-button" type="button">
+                            Mua ngay
+                        </button>
+                    </div>
+                    <p id="product-cart-status" class="product-cart-status" role="status" aria-live="polite"></p>
+                    <p class="product-data-note">
+                        Giá, tồn kho và thông số được hiển thị từ catalog FraudGuard AI hiện có.
+                    </p>
+                </section>
+            </section>
+
+            <section class="product-information-section" aria-labelledby="product-specifications-title">
+                <div class="product-information-copy">
+                    <h2>Mô tả sản phẩm</h2>
+                    <p id="product-full-description"></p>
+                </div>
+                <div>
+                    <h2 id="product-specifications-title">Thông số kỹ thuật</h2>
+                    <dl id="product-specifications" class="product-specification-list"></dl>
+                </div>
+            </section>
+
+            <section id="product-same-brand-section" class="product-related-section" hidden>
+                <h2>Sản phẩm cùng thương hiệu</h2>
+                <div id="product-same-brand" class="product-related-grid"></div>
+            </section>
+            <section id="product-similar-section" class="product-related-section" hidden>
+                <h2>Sản phẩm tương tự</h2>
+                <div id="product-similar" class="product-related-grid"></div>
+            </section>
+            <p class="product-data-note product-data-note-wide">
+                Chưa có dữ liệu đơn hàng đủ tin cậy để xác định sản phẩm thường được mua kèm hoặc hiển thị đánh giá khách hàng.
+            </p>
+        </article>
+    </main>
+
+    <dialog id="product-image-dialog" class="product-image-dialog" aria-label="Ảnh sản phẩm phóng to">
+        <form method="dialog">
+            <button type="submit" aria-label="Đóng ảnh phóng to">Đóng</button>
+        </form>
+        <img id="product-zoomed-image" src="" alt="">
+    </dialog>
+
+    <script src="assets/images/manifest.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/product-page.js"></script>
+</body>
+</html>

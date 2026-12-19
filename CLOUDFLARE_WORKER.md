@@ -1,11 +1,12 @@
 # Cloudflare Worker + D1 cutover
 
-This adds a separate TypeScript Worker API and D1 migration without replacing the
-FastAPI/MySQL backend. The remote D1 database `hoangdzstore-db` has been created
-and migration `0001_initial.sql` has been applied. Production Worker
-`https://hoangdz-store-api.hoangdz0283.workers.dev` and Pages site
-`https://hoangdzstore.pages.dev` are deployed. The original MySQL source
-`hoangdz_store` remains unchanged.
+Production uses the request path **Cloudflare Pages → TypeScript Worker API →
+D1 (`hoangdzstore-db`)**. `backend/` contains a separate or legacy FastAPI/MySQL
+system; current production use of that backend has not been verified. The
+Worker's configured URL is
+`https://hoangdz-store-api.hoangdz0283.workers.dev`, and the Pages site is
+`https://hoangdzstore.pages.dev`. Local source/configuration must not be treated
+as proof that the same Worker version or Pages Functions are deployed.
 
 ## What is implemented
 
@@ -47,6 +48,78 @@ npm run test:api
 npm run pages:build
 ```
 
+## Local DEMO checkout and virtual tracking
+
+The card checkout, shipping quote, and tracking controls are enabled only when
+`DEMO_CHECKOUT_MODE=true`. That flag is present in `wrangler.dev.jsonc` and
+`wrangler.test.jsonc`, and is intentionally absent from production
+`wrangler.jsonc`. The feature uses the existing `/api/orders/` checkout flow
+with local D1; it does not use a payment provider, call a carrier, or write to
+R2. Existing non-demo orders keep their current schema and API behavior.
+
+Migrations `0002` and `0003` add only demo/shipping/tracking fields. Existing
+orders are preserved; legacy demo tracking is mapped to the four supported
+states, while legacy milestones without recorded timestamps remain explicitly
+undated. Run migrations against the local D1 only:
+
+```powershell
+npx wrangler d1 migrations apply hoangdzstore-local --local --config wrangler.dev.jsonc
+npx wrangler d1 execute hoangdzstore-local --local --config wrangler.dev.jsonc --command "INSERT INTO products (name, category, price, image, badge, brand, description, stock, specifications, is_active) SELECT 'Synthetic Demo Checkout Item', 'demo', 120000, 'assets/images/placeholders/unavailable.svg', 'DEMO', 'Synthetic', 'Local-only synthetic product for checkout verification.', 10, '{}', 1 WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = 'Synthetic Demo Checkout Item' AND brand = 'Synthetic')"
+npm run dev:api:demo
+```
+
+Before starting the Worker, copy `.dev.vars.example` to `.dev.vars` and replace
+`SECRET_KEY` with a random value of at least 32 characters. The product seed
+above is synthetic and targets local D1 only; it is safe to omit if a suitable
+local test product already exists.
+
+For the complete local FraudGuard AI stack, use the repository-root launcher:
+
+```powershell
+.\start-local.ps1
+```
+
+Local checkout offers COD and manual bank transfer. VNPAY Sandbox appears only
+when the Worker has valid merchant credentials and a public HTTPS IPN URL. The
+customer is redirected to VNPAY's hosted payment page; this store does not
+collect card details or bank OTPs. Only a signed IPN can confirm a VNPAY
+transaction. The local example configuration keeps VNPAY disabled. See
+[PAYMENT_SETUP.md](./PAYMENT_SETUP.md) for setup and current limitations. The
+Worker calculates final prices and shipping fees.
+
+The launcher builds Pages at port 5501, starts Worker/D1 at 8787 and the
+FraudGuard stack (PostgreSQL, Neo4j, GraphSAGE API, Mailpit), then verifies
+database/model/integration readiness and UTF-8 responses for both `/` and
+`/admin`.
+
+Tracking lookup requires the signed-in order owner. Admin order-status updates
+use `PATCH /api/orders/admin/:id/status`, enforce sequential transitions, and
+write the order change and its audit event in one D1 batch. The older tracking
+route delegates to the same transition logic. Customer order details and
+tracking lookup return history only after verifying ownership; Admin details
+include the actor, event description, and recorded time. Existing orders are
+not backfilled: an order without history reports that earlier status changes
+were not recorded, while its actual `created_at` remains the placement time.
+Payment status remains independent. VNPAY orders can only be marked paid by a
+verified IPN; Admin cannot override the gateway result.
+
+Migration `0004_order_status_history.sql` creates the status-event table and
+index without modifying existing orders. Read-only production verification
+confirmed that `0001` and `0004` are recorded in `d1_migrations` and that
+`order_status_history` exists. Migrations `0002` and `0003` are still pending;
+they add demo checkout/tracking columns and must not be applied just to enable
+order history. No migration or production write was performed in the current
+audit. The Worker source tolerates the absence of the optional `0002`/`0003`
+columns, but production Worker version compatibility has not been verified.
+After separate approval, deploy only reviewed Worker/Pages assets. Build Pages
+into a clean staging directory outside the repository and, only after approval,
+deploy that directory with
+`npx wrangler pages deploy <staging-directory> --project-name=hoangdzstore --branch=main`.
+The workspace includes `functions/_middleware.js`; its production packaging
+and execution are unverified. Do not deploy from the repository root or assume
+the Pages build script includes Functions. Do not apply migrations, deploy, or
+connect local demo flows to production as part of verification.
+
 For manual local API work, copy `.dev.vars.example` to `.dev.vars`, replace
 `SECRET_KEY` with a random value of at least 32 characters, then run:
 
@@ -60,6 +133,33 @@ with binding `DB`. The initial schema migration is already applied remotely.
 The `d1:local:migrate` script targets only Wrangler's local D1 database.
 `npm run test:api` uses `wrangler.test.jsonc`, an isolated local D1/R2
 configuration that does not initialize the production AI binding.
+
+## Isolated DEV targets
+
+The DEV Worker and Pages configurations are
+`wrangler.remote-dev.draft.jsonc` and `wrangler.pages-dev.jsonc`. The Worker
+draft pins account `090a4b255a234c5553fc945c6ad236ff`; the Pages deploy helper
+uses the same account through `CLOUDFLARE_ACCOUNT_ID` in a temporary directory.
+The Worker draft intentionally keeps an invalid D1 ID until the DEV database
+exists and its ID is verified. The Worker preflight rejects the placeholder,
+the production D1 ID, extra resource bindings, non-demo variables, or any
+account other than the pinned account.
+
+After confirming billing and the $0/month gate, use only
+`npm run d1:migrate:dev`, `npm run deploy:api:dev`, and
+`npm run pages:deploy:dev` for remote DEV actions. These commands target the
+named DEV D1, Worker config, and Pages project respectively. They do not verify
+billing; do not run them until account billing/overage and resource quotas are
+verified. `npm run deploy:api` uses the production `wrangler.jsonc` and is not
+a DEV deployment command. No remote resource, migration, or deployment is
+authorized by this documentation.
+
+Create the Pages project separately as `hoangdzstore-dev`, and set a unique
+DEV-only `SECRET_KEY` with Wrangler using `wrangler.remote-dev.draft.jsonc`
+before enabling authentication. Never reuse the production secret. The Pages
+CLI rejects a custom config path, so `pages:deploy:dev` invokes
+`scripts/deploy_pages_dev.mjs`, which copies only the Pages config into an
+isolated temporary working directory; it does not load `wrangler.jsonc`.
 
 ## B4-B6 configuration
 
@@ -114,33 +214,20 @@ component that can invoke Workers AI; the browser never calls an AI endpoint
 directly. There is no OpenAI-compatible provider, API key, or external AI
 service in this implementation.
 
-`AI_PROVIDER=workers-ai` is configured, but `AI_MODEL` is intentionally unset.
-The read-only Wrangler command `npx wrangler ai models list --json --search
-gemma` confirmed that `@cf/aisingapore/gemma-sea-lion-v4-27b-it` is currently
-in Cloudflare's Text Generation catalog. It is the recommended candidate
-because SEA-LION is tuned for Southeast Asian languages, making it a better
-catalog match for Vietnamese chat than the previously considered Llama 3.2 3B
-(which did not appear in the current Wrangler catalog search). Cloudflare's
-pricing page gives this model's rate as 31,876 Neurons per million input tokens
-and 50,488 per million output tokens. Workers Free includes 10,000 Neurons per
-day; the model is not in Cloudflare's named paid-only model list. On Workers
-Free, requests beyond the daily allocation fail; on Workers Paid, usage beyond
-the allocation can be billed.
-
-The public catalog and free allocation do **not** verify model access, account
-plan, or remaining quota for this specific Cloudflare account. No inference has
-been run because it would consume Neurons and could incur charges on a Paid
-account. Therefore `AI_MODEL` remains unset and the active chatbot stays on
-FAQ/D1 fallback until the account owner confirms the plan and quota.
+`AI_PROVIDER=workers-ai` and
+`AI_MODEL=@cf/aisingapore/gemma-sea-lion-v4-27b-it` are present in the current
+`wrangler.jsonc` source. This does not prove that the production Worker uses
+those values or that the account can access the model. Account plan, quota, and
+possible cost are unverified; no inference was run in this audit. Verify
+account access and billing before any deployment or inference. The Worker
+source retains FAQ/D1 fallback handling when AI is unavailable.
 
 Before enabling inference, check the Workers AI model catalog and current
-Neuron usage in the Cloudflare dashboard, and confirm the account is on Workers
-Free. Then configure the non-secret variable `AI_MODEL` as
-`@cf/aisingapore/gemma-sea-lion-v4-27b-it` for the Worker environment (and in
-`wrangler.jsonc` if that file is the deployment source of truth). Keep
-`AI_PROVIDER=workers-ai` and the existing `AI` binding. Do not switch to a Paid
-plan or configure this model if the account plan could result in paid usage.
-No API key or secret is required.
+usage/billing in the Cloudflare dashboard, then confirm the account plan and
+whether invoking the configured model could incur charges. The current source
+already includes the model name; do not deploy or invoke it until the owner
+approves the account/billing risk. Keep `AI_PROVIDER=workers-ai` and the
+existing `AI` binding. No API key or secret is required.
 
 Product name, current price, stock, description, and structured specifications
 are searched and rendered from D1. For recommendations, AI receives a bounded
@@ -186,11 +273,13 @@ change was made during this work.
 
 ## Existing remote D1
 
-The remote D1 database is named `hoangdzstore-db`, uses Worker binding `DB`, and
-already has migration `0001_initial.sql` applied. Do not create another database
-or rerun the initial migration. Use `hoangdzstore-db` (or its configured database
-ID) for remote D1 commands. This is separate from the unchanged MySQL source
-database named `hoangdz_store`.
+The remote D1 database is named `hoangdzstore-db` and uses Worker binding `DB`.
+Read-only production checks confirmed `0001_initial.sql` and
+`0004_order_status_history.sql` in `d1_migrations`; `0002` and `0003` remain
+pending. Do not create another database, rerun `0001`, or apply pending
+migrations without explicit approval and a schema/dependency review. This D1 is
+separate from the legacy MySQL database named `hoangdz_store`; MySQL is not a
+verified synchronized backup of D1.
 
 ## Export and import the existing MySQL data
 
@@ -224,10 +313,11 @@ wrangler d1 execute hoangdzstore-db --remote --command "SELECT 'products' AS tab
 wrangler d1 execute hoangdzstore-db --remote --command "SELECT id, status, payment_status FROM orders WHERE id = 2"
 ```
 
-For the currently audited source, expected counts are 34 products, 1 user, 2
-orders, and 2 order items; order #2 must still exist. Keep the original MySQL
-database as an offline backup. Do not rerun an import into a non-empty D1
-database: inserts intentionally fail on duplicate IDs rather than overwrite data.
+Earlier audit notes recorded 34 products, 1 user, 2 orders, and 2 order items;
+these are historical counts, not a current production check. Keep the original
+MySQL database as a separate legacy source, not as a verified offline backup of
+D1. Do not rerun an import into a non-empty D1 database: inserts intentionally
+fail on duplicate IDs rather than overwrite data.
 
 The only existing MySQL account is ID 1 with role `customer`; the source has no
 Admin account. No role is changed by the importer. After confirming that this
@@ -247,9 +337,10 @@ verified migration. Delete only the exact private export file when finished.
 ## Secrets, Worker URL, and Pages
 
 For a new environment only, create a random JWT signing key and set it as a Worker
-secret. The current production Worker already has `SECRET_KEY`; do not rotate it
-without planning for active-token invalidation. Never paste the value into source
-files, Pages variables, or Git:
+secret. Production secret presence and the currently deployed Worker version are
+not verified by this document; do not rotate a production key without planning
+for active-token invalidation. Never paste the value into source files, Pages
+variables, or Git:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
@@ -257,9 +348,10 @@ wrangler secret put SECRET_KEY
 ```
 
 When prompted, paste the generated value. `CORS_ORIGINS` in `wrangler.jsonc`
-contains the exact Pages origin and no wildcard. Production Pages and Worker are
-deployed and verified with synthetic auth data. Existing customer credentials
-were not used; the included local API suite covers legacy bcrypt verification.
+contains the exact configured Pages origin and no wildcard. Production Pages and
+Worker source/version provenance remains unverified. Do not send synthetic test
+requests to production; the isolated local API suite covers legacy bcrypt
+verification. Existing customer credentials were not used.
 Do not lower the bcrypt work factor or reset a customer's password as part of
 routine testing.
 
@@ -269,28 +361,65 @@ the repository; `user-id` is the existing account ID:
 
 ```powershell
 $resetSql = Join-Path $privateDir "legacy-reset.sql"
-& .\backend\.venv\Scripts\python.exe .\scripts\issue_legacy_password_reset.py --user-id 1 --output $resetSql
+$approvedUserId = Read-Host "Approved account ID"
+& .\backend\.venv\Scripts\python.exe .\scripts\issue_legacy_password_reset.py --user-id $approvedUserId --output $resetSql --copy-token-to-clipboard
+# Run the next command only after explicit production-write approval and database verification.
 wrangler d1 execute hoangdzstore-db --remote --file $resetSql
 ```
 
-Keep the token printed by the tool private. Submit it once to the deployed Worker
-with the existing account email and a new strong password:
+The helper writes only the SHA-256 token hash to the private SQL file, then
+passes the one-time token to `clip.exe` through stdin. It never writes or prints
+the raw token. On Windows, disable clipboard history and cloud sync before
+running it; paste only into the approved HTTPS reset request and clear the
+clipboard immediately afterward. Do not copy the token into a terminal command,
+log, or file.
+
+After the SQL has been applied to the explicitly approved target, submit the
+token and new password through an interactive PowerShell prompt so neither is
+typed into shell history:
 
 ```powershell
-$body = @{
-  email = "ACCOUNT_EMAIL"
-  token = "ONE_TIME_TOKEN"
-  new_password = "NEW_STRONG_PASSWORD"
-} | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "https://WORKER_URL/api/auth/reset-legacy-password" -ContentType "application/json" -Body $body
+$accountEmail = Read-Host "Account email"
+$token = $null
+$securePassword = $null
+$passwordPointer = [IntPtr]::Zero
+try {
+  $token = (Get-Clipboard -Raw).Trim()
+  $securePassword = Read-Host "New password" -AsSecureString
+  $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+  $newPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+  $body = @{
+    email = $accountEmail
+    token = $token
+    new_password = $newPassword
+  } | ConvertTo-Json -Compress
+  $null = Invoke-RestMethod -Method Post -Uri "https://WORKER_URL/api/auth/reset-legacy-password" -ContentType "application/json" -Body $body
+  Write-Output "Password reset request completed."
+}
+finally {
+  if ($passwordPointer -ne [IntPtr]::Zero) {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+  }
+  if ($securePassword) {
+    $securePassword.Dispose()
+  }
+  Set-Clipboard -Value ""
+  Remove-Variable token, securePassword, newPassword, body, accountEmail -ErrorAction SilentlyContinue
+}
 ```
+
+The password reset endpoint revokes existing bearer tokens by incrementing
+`users.session_version`. Apply and verify the corresponding migration before
+deploying code that requires it; the standard Wrangler migration command may
+also apply earlier pending migrations.
 
 The token is scoped to the selected ID, expires after 24 hours, is stored hashed,
 and is consumed once. Do not place account values in GitHub issues or public logs.
 
-The production Worker is deployed at
-`https://hoangdz-store-api.hoangdz0283.workers.dev`. To deploy a future Worker
-update after validation, run:
+The configured production Worker hostname is
+`https://hoangdz-store-api.hoangdz0283.workers.dev`; deployment status/source
+provenance is not verified. To deploy a future Worker update after validation
+and explicit approval, run:
 
 ```powershell
 npm run deploy:api
@@ -317,11 +446,13 @@ npm run pages:build
 npx wrangler pages deploy dist --project-name=hoangdzstore
 ```
 
-For GitHub-connected Pages, configure root directory `.`, build command
-`node scripts/build_pages.mjs`, and output directory `dist` in the Pages
-dashboard, then push reviewed source changes to the deployment branch. The
-static product JSON remains public; it contains the store's public product
-fields, not account or order data.
+Cloudflare reports Git integration enabled for the Pages project, but the
+trigger for the latest deployment and whether a deployment used Wrangler CLI
+are not exposed by the inspected metadata. The exact current deployment method
+is therefore unverified. A Pages build uses root `.`, command
+`node scripts/build_pages.mjs`, and output `dist`; do not push or deploy without
+separate approval. The static product JSON is public and contains catalog fields,
+not account or order data.
 
 The root `wrangler.jsonc` is specifically the Worker API configuration: it has
 `main`, D1, and Workers AI bindings, but no R2 binding. Do not add
@@ -331,6 +462,34 @@ same config. A warning about the missing Pages field when using
 `wrangler pages deploy` means Wrangler found and ignored the Worker config; it
 does not invalidate the Git-integration settings or the verified `dist` build.
 No Pages-specific Wrangler config is currently used.
+
+### Order-history release and rollback plan
+
+The current local order-history source is not proof of the deployed Worker/UI.
+Production D1 has the `order_status_history` table and migration `0004` is
+recorded as applied; do not run it again. Before any release, verify the Worker
+artifact and Pages deployment source, then deploy only reviewed files to
+project `hoangdzstore` on branch `main`. Do not include unrelated checkout
+changes or Pages Functions unless separately reviewed and approved.
+
+If the Worker release fails, restore the previous Worker version from Cloudflare
+version history; if the Pages release fails, restore the previous successful
+Pages deployment. Keep the additive history table and its data in place—do not
+run a destructive down migration. Pause Admin status changes during a Worker
+rollback because the previous Worker version will not write the new history.
+
+## Backup and restore status
+
+The previous read-only audit found Cloudflare D1 Time Travel available and
+returned a current bookmark. The account plan and actual retention window were
+not verified; Cloudflare documentation describes plan-dependent retention.
+No scheduled/offsite D1 export, retention policy, or successful restore drill
+was verified. MySQL is not known to be synchronized with current D1 data and
+must not be treated as its backup. Do not create a production backup or restore
+as part of this source-only work. The proposed plan is encrypted scheduled
+exports to storage independent of Git/Pages, documented retention and access
+controls, integrity checks, and periodic restore tests on a separate staging
+database, all subject to owner approval and cost review.
 
 ## Security and free-tier caveats
 

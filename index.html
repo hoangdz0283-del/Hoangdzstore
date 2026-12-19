@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Hoangdz Store - Cửa hàng công nghệ chính hãng, điện thoại, laptop và phụ kiện.">
-    <title>HOANGDZ STORE | Công nghệ chính hãng</title>
+    <meta name="description" content="FraudGuard AI - Cửa hàng công nghệ chính hãng, điện thoại, laptop và phụ kiện.">
+    <title>FraudGuard AI | Công nghệ chính hãng</title>
 
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=vn-address-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -16,14 +16,14 @@
 <body>
 
     <div class="top-bar">
-        HOANGDZ STORE - Nâng tầm trải nghiệm công nghệ
+        FraudGuard AI - Nâng tầm trải nghiệm công nghệ
     </div>
 
     <header class="header">
         <div class="container navbar">
 
             <a href="#" class="logo">
-                HOANGDZ<span>STORE.</span>
+                FraudGuard<span>AI.</span>
             </a>
 
             <nav class="nav-links">
@@ -39,14 +39,19 @@
                     <i class="fa-solid fa-user"></i>
                     <span id="account-toggle-label">Đăng nhập</span>
                 </button>
-                <button id="customer-orders-toggle" class="customer-orders-toggle" aria-label="Mở lịch sử đơn hàng">
-                    <i class="fa-solid fa-box-open"></i>
-                    <span>Đơn hàng</span>
-                </button>
-                <button id="admin-orders-toggle" class="admin-orders-toggle" aria-label="Mở quản lý đơn hàng">
-                    <i class="fa-solid fa-clipboard-list"></i>
-                    <span>Quản lý đơn</span>
-                </button>
+                <div class="customer-orders-menu">
+                    <button id="customer-orders-toggle" class="customer-orders-toggle" type="button"
+                        aria-label="Mở menu đơn hàng" aria-expanded="false" aria-controls="customer-orders-menu">
+                        <i class="fa-solid fa-box-open"></i>
+                        <span>Đơn hàng</span>
+                    </button>
+                    <nav id="customer-orders-menu" class="customer-orders-menu-panel"
+                        aria-label="Điều hướng đơn hàng" hidden>
+                        <a href="#history">Lịch sử đơn hàng</a>
+                        <a href="#tracking">Theo dõi đơn hàng</a>
+                    </nav>
+                </div>
+
 
                 <button id="search-toggle" aria-label="Tìm kiếm">
                     <i class="fa-solid fa-magnifying-glass"></i>
@@ -177,7 +182,7 @@
             <div class="container">
                 <div class="section-heading">
                     <div>
-                        <span class="eyebrow">HOANGDZ STORE GỢI Ý</span>
+                        <span class="eyebrow">FraudGuard AI GỢI Ý</span>
                         <h2>Gợi ý mua sắm</h2>
                     </div>
                     <p>Đề xuất tham khảo, không phải thống kê bán hàng.</p>
@@ -217,7 +222,7 @@
 
                 <div class="section-heading products-heading">
                     <div>
-                        <span class="eyebrow">HOANGDZ STORE · DANH MỤC</span>
+                        <span class="eyebrow">FRAUDGUARD AI · DANH MỤC</span>
                         <h2 id="product-section-title">Tất cả sản phẩm</h2>
                         <p id="product-results-count" class="product-results-count" aria-live="polite"></p>
                     </div>
@@ -274,11 +279,27 @@
             </div>
         </section>
 
-        <section class="customer-orders section-padding" id="customer-orders" hidden>
+        <section id="customer-pages" class="customer-pages section-padding" hidden>
+            <div class="customer-pages-layout container">
+                <aside class="customer-account-sidebar" aria-label="Điều hướng tài khoản">
+                    <h2>Tài khoản</h2>
+                    <nav>
+                        <a href="#history" data-customer-route-link="history">Lịch sử đơn hàng</a>
+                        <a href="#tracking" data-customer-route-link="tracking">Theo dõi đơn hàng</a>
+                    </nav>
+                    <div id="customer-guest-auth" class="customer-guest-auth" hidden>
+                        <p id="customer-guest-auth-message">Đăng nhập hoặc tạo tài khoản để xem lịch sử đơn hàng của bạn.</p>
+                        <button id="customer-route-login" type="button">Đăng nhập</button>
+                        <button id="customer-route-register" type="button">Tạo tài khoản</button>
+                    </div>
+                </aside>
+
+                <div id="customer-page-content" class="customer-page-content">
+        <section class="customer-orders" id="customer-orders" hidden>
             <div class="container">
                 <div class="admin-heading">
                     <div>
-                        <span class="eyebrow">HOANGDZ STORE · ĐƠN HÀNG CỦA BẠN</span>
+                        <span class="eyebrow">FRAUDGUARD AI · ĐƠN HÀNG CỦA BẠN</span>
                         <h2>Lịch sử đơn hàng</h2>
                         <p>Theo dõi trạng thái giao hàng và xem lại các đơn đã đặt.</p>
                     </div>
@@ -296,7 +317,7 @@
                         <option value="">Tất cả trạng thái</option>
                         <option value="pending">Chờ xác nhận</option>
                         <option value="confirmed">Đã xác nhận</option>
-                        <option value="preparing">Đang chuẩn bị</option>
+                        <option value="preparing">Đang chuẩn bị hàng</option>
                         <option value="shipping">Đang giao</option>
                         <option value="delivered">Đã giao</option>
                         <option value="cancelled">Đã hủy</option>
@@ -318,322 +339,49 @@
             </div>
         </section>
 
-        <section class="admin-orders section-padding" id="admin-orders" hidden>
+        <section class="order-tracking" id="order-tracking" hidden>
             <div class="container">
                 <div class="admin-heading">
                     <div>
-                        <span class="eyebrow">HOANGDZ STORE · OPERATIONS</span>
-                        <h2 id="admin-view-title">Quản lý đơn hàng</h2>
-                        <p id="admin-view-description">Theo dõi, xử lý và cập nhật đơn hàng tại một nơi.</p>
+                        <span class="eyebrow">ĐƠN HÀNG CỦA BẠN</span>
+                        <h1>Theo dõi đơn hàng</h1>
+                        <p id="tracking-intro">Nhập email đặt hàng và mã đơn để xem trạng thái hiện tại.</p>
                     </div>
-                    <button id="admin-orders-refresh" class="admin-refresh">
-                        <i class="fa-solid fa-rotate"></i> Làm mới
-                    </button>
                 </div>
-
-                <nav class="admin-dashboard-tabs" aria-label="Khu vực quản trị">
-                    <button class="admin-dashboard-tab active" type="button" data-admin-view="orders" aria-pressed="true">Đơn hàng</button>
-                    <button class="admin-dashboard-tab" type="button" data-admin-view="products" aria-pressed="false">Sản phẩm & tồn kho</button>
-                    <button class="admin-dashboard-tab" type="button" data-admin-view="customers" aria-pressed="false">Khách hàng</button>
-                    <button class="admin-dashboard-tab" type="button" data-admin-view="analytics" aria-pressed="false">Analytics / Thống kê</button>
-                </nav>
-
-                <div id="admin-orders-panel">
-                <div class="admin-stat-grid" aria-live="polite">
-                    <article class="admin-stat-card">
-                        <span>Tổng đơn hàng</span>
-                        <strong id="admin-stat-total">—</strong>
-                        <i class="fa-solid fa-bag-shopping"></i>
-                    </article>
-                    <article class="admin-stat-card">
-                        <span>Chờ xác nhận</span>
-                        <strong id="admin-stat-pending">—</strong>
-                        <i class="fa-solid fa-hourglass-half"></i>
-                    </article>
-                    <article class="admin-stat-card">
-                        <span>Đang xử lý / giao</span>
-                        <strong id="admin-stat-active">—</strong>
-                        <i class="fa-solid fa-truck-fast"></i>
-                    </article>
-                    <article class="admin-stat-card">
-                        <span>Đã giao · doanh thu</span>
-                        <strong id="admin-stat-delivered">—</strong>
-                        <small id="admin-stat-revenue">—</small>
-                        <i class="fa-solid fa-chart-line"></i>
-                    </article>
-                </div>
-
-                <form id="admin-orders-filters" class="admin-toolbar">
-                    <label class="admin-search">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                        <input id="admin-order-search" type="search" aria-label="Tìm đơn hàng theo mã, tên hoặc email" placeholder="Mã đơn, tên hoặc email khách hàng">
+                <form id="tracking-lookup-form" class="tracking-lookup-form">
+                    <label>
+                        Email đặt hàng
+                        <input id="tracking-email-input" type="email" maxlength="254" autocomplete="email"
+                            placeholder="name@example.com" required>
                     </label>
-                    <select id="admin-status-filter" aria-label="Lọc trạng thái đơn hàng">
-                        <option value="">Tất cả trạng thái</option>
-                        <option value="pending">Chờ xác nhận</option>
-                        <option value="confirmed">Đã xác nhận</option>
-                        <option value="preparing">Đang chuẩn bị</option>
-                        <option value="shipping">Đang giao</option>
-                        <option value="delivered">Đã giao</option>
-                        <option value="cancelled">Đã hủy</option>
-                    </select>
-                    <select id="admin-payment-filter" aria-label="Lọc trạng thái thanh toán">
-                        <option value="">Tất cả thanh toán</option>
-                        <option value="unpaid">Chưa thanh toán</option>
-                        <option value="paid">Đã thanh toán</option>
-                        <option value="refunded">Đã hoàn tiền</option>
-                    </select>
-                    <button class="admin-filter-button" type="submit">Tìm đơn hàng</button>
+                    <label>
+                        Mã đơn hàng
+                        <input id="tracking-code-input" type="text" maxlength="36" autocomplete="off"
+                            placeholder="HDZ-..." aria-describedby="tracking-lookup-help" required>
+                    </label>
+                    <div class="tracking-lookup-submit">
+                        <button class="primary-button" type="submit">Xem trạng thái đơn hàng</button>
+                    </div>
+                    <small id="tracking-lookup-help">Sử dụng mã theo dõi ngẫu nhiên được cấp cho đơn hàng. Thông tin liên hệ và địa chỉ không hiển thị tại đây.</small>
                 </form>
-
-                <div class="admin-table-wrap">
-                    <table class="admin-orders-table">
-                        <thead>
-                            <tr>
-                                <th>Mã đơn</th>
-                                <th>Khách hàng</th>
-                                <th>Ngày đặt</th>
-                                <th>Thanh toán</th>
-                                <th>Trạng thái</th>
-                                <th class="numeric-cell">Tổng tiền</th>
-                                <th aria-label="Thao tác"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="admin-orders-body">
-                            <tr><td colspan="7" class="admin-table-message">Đang tải đơn hàng...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="admin-pagination">
-                    <span id="admin-page-summary">Chưa có đơn hàng</span>
-                    <div>
-                        <button id="admin-page-prev" type="button" aria-label="Trang trước">← Trước</button>
-                        <button id="admin-page-next" type="button" aria-label="Trang sau">Tiếp →</button>
-                    </div>
-                </div>
-                </div>
-
-                <div id="admin-products-panel" hidden>
-                    <div class="admin-panel-heading">
-                        <div>
-                            <h3>Danh sách sản phẩm</h3>
-                            <p>Cập nhật thông tin, giá, tồn kho và trạng thái hiển thị.</p>
-                        </div>
-                        <button id="admin-product-create" class="admin-filter-button" type="button">Thêm sản phẩm</button>
-                    </div>
-
-                    <form id="admin-products-filters" class="admin-toolbar">
-                        <label class="admin-search">
-                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                            <input id="admin-product-search" type="search" maxlength="100" placeholder="Tên, thương hiệu hoặc danh mục" aria-label="Tìm sản phẩm quản trị">
-                        </label>
-                        <select id="admin-product-active-filter" aria-label="Lọc trạng thái hiển thị">
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="true">Đang hiển thị</option>
-                            <option value="false">Đang ẩn</option>
-                        </select>
-                        <button class="admin-filter-button" type="submit">Tìm sản phẩm</button>
-                    </form>
-
-                    <div id="admin-product-editor" class="admin-management-editor" hidden>
-                        <h3 id="admin-product-form-title">Thêm sản phẩm</h3>
-                        <form id="admin-product-form">
-                            <input id="admin-product-id" type="hidden">
-                            <div class="admin-form-grid">
-                                <label>Tên sản phẩm
-                                    <input id="admin-product-name" name="name" type="text" maxlength="255" required>
-                                </label>
-                                <label>Thương hiệu
-                                    <input id="admin-product-brand" name="brand" type="text" maxlength="100" required>
-                                </label>
-                                <label>Danh mục
-                                    <input id="admin-product-category" name="category" type="text" maxlength="100" required>
-                                </label>
-                                <label>Giá gốc (₫)
-                                    <input id="admin-product-price" name="price" type="number" min="1" step="1" required>
-                                </label>
-                                <label>Giá khuyến mãi (₫)
-                                    <input id="admin-product-sale-price" name="sale_price" type="number" min="1" step="1">
-                                </label>
-                                <label>Tồn kho
-                                    <input id="admin-product-stock" name="stock" type="number" min="0" step="1" required>
-                                </label>
-                                <label>Trạng thái
-                                    <select id="admin-product-is-active" name="is_active">
-                                        <option value="true">Đang hiển thị</option>
-                                        <option value="false">Đang ẩn</option>
-                                    </select>
-                                </label>
-                                <label>Badge
-                                    <input id="admin-product-badge" name="badge" type="text" maxlength="100">
-                                </label>
-                                <label class="admin-form-wide">Ảnh (URL hoặc đường dẫn)
-                                    <input id="admin-product-image" name="image" type="text" maxlength="2048">
-                                </label>
-                                <label class="admin-form-wide">Mô tả
-                                    <textarea id="admin-product-description" name="description" rows="3"></textarea>
-                                </label>
-                                <label class="admin-form-wide">Thông số kỹ thuật (JSON)
-                                    <textarea id="admin-product-specifications" name="specifications" rows="4" placeholder='{"model":"..."}'></textarea>
-                                </label>
-                            </div>
-                            <p id="admin-product-error" class="admin-form-message" role="alert"></p>
-                            <div class="admin-management-actions">
-                                <button class="admin-filter-button" type="submit">Lưu sản phẩm</button>
-                                <button id="admin-product-cancel" class="admin-refresh" type="button">Hủy</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="admin-table-wrap">
-                        <table class="admin-orders-table">
-                            <thead>
-                                <tr>
-                                    <th>Mã</th>
-                                    <th>Sản phẩm</th>
-                                    <th>Thương hiệu</th>
-                                    <th class="numeric-cell">Giá</th>
-                                    <th class="numeric-cell">Tồn kho</th>
-                                    <th>Hiển thị</th>
-                                    <th aria-label="Thao tác"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-products-body">
-                                <tr><td colspan="7" class="admin-table-message">Chọn khu vực để tải sản phẩm.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="admin-pagination">
-                        <span id="admin-products-page-summary">Chưa có sản phẩm</span>
-                        <div>
-                            <button id="admin-products-page-prev" type="button" aria-label="Trang sản phẩm trước">← Trước</button>
-                            <button id="admin-products-page-next" type="button" aria-label="Trang sản phẩm sau">Tiếp →</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="admin-customers-panel" hidden>
-                    <div class="admin-panel-heading">
-                        <div>
-                            <h3>Khách hàng</h3>
-                            <p>Tra cứu hồ sơ và đơn hàng; không hiển thị mật khẩu hay thông tin xác thực.</p>
-                        </div>
-                    </div>
-                    <form id="admin-customers-filters" class="admin-toolbar">
-                        <label class="admin-search">
-                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                            <input id="admin-customer-search" type="search" maxlength="100" placeholder="Tên, email hoặc số điện thoại" aria-label="Tìm khách hàng">
-                        </label>
-                        <button class="admin-filter-button" type="submit">Tìm khách hàng</button>
-                    </form>
-
-                    <div id="admin-customer-editor" class="admin-management-editor" hidden>
-                        <h3>Cập nhật thông tin liên hệ</h3>
-                        <p id="admin-customer-order-summary" class="admin-customer-order-summary"></p>
-                        <form id="admin-customer-form">
-                            <input id="admin-customer-id" type="hidden">
-                            <div class="admin-form-grid">
-                                <label>Họ và tên
-                                    <input id="admin-customer-name" type="text" maxlength="150" required>
-                                </label>
-                                <label>Số điện thoại
-                                    <input id="admin-customer-phone" type="tel" maxlength="20">
-                                </label>
-                                <label class="admin-form-wide">Địa chỉ
-                                    <textarea id="admin-customer-address" rows="3" maxlength="1000"></textarea>
-                                </label>
-                            </div>
-                            <p id="admin-customer-error" class="admin-form-message" role="alert"></p>
-                            <div class="admin-management-actions">
-                                <button class="admin-filter-button" type="submit">Lưu thông tin</button>
-                                <button id="admin-customer-cancel" class="admin-refresh" type="button">Hủy</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="admin-table-wrap">
-                        <table class="admin-orders-table">
-                            <thead>
-                                <tr>
-                                    <th>Mã</th>
-                                    <th>Khách hàng</th>
-                                    <th>Email</th>
-                                    <th>Điện thoại</th>
-                                    <th>Đơn hàng</th>
-                                    <th aria-label="Thao tác"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-customers-body">
-                                <tr><td colspan="6" class="admin-table-message">Chọn khu vực để tải khách hàng.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="admin-pagination">
-                        <span id="admin-customers-page-summary">Chưa có khách hàng</span>
-                        <div>
-                            <button id="admin-customers-page-prev" type="button" aria-label="Trang khách hàng trước">← Trước</button>
-                            <button id="admin-customers-page-next" type="button" aria-label="Trang khách hàng sau">Tiếp →</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="admin-analytics-panel" hidden>
-                    <div class="admin-panel-heading">
-                        <div>
-                            <h3>Phân tích hoạt động</h3>
-                            <p id="admin-analytics-status" role="status">Chỉ có dữ liệu ẩn danh từ người đã đồng ý phân tích.</p>
-                            <p id="admin-analytics-source" class="admin-analytics-source" role="status" hidden></p>
-                        </div>
-                        <label class="admin-analytics-range">
-                            Khoảng thời gian
-                            <select id="admin-analytics-range">
-                                <option value="24h">24 giờ gần nhất</option>
-                                <option value="7d">7 ngày</option>
-                                <option value="90d">90 ngày</option>
-                            </select>
-                        </label>
-                    </div>
-                    <div class="admin-stat-grid admin-analytics-stats">
-                        <article class="admin-stat-card"><span>Lượt truy cập</span><strong id="analytics-page-views">0</strong></article>
-                        <article class="admin-stat-card"><span>Người dùng hoạt động</span><strong id="analytics-active-users">0</strong></article>
-                        <article class="admin-stat-card"><span>Lượt xem sản phẩm</span><strong id="analytics-product-views">0</strong></article>
-                        <article class="admin-stat-card"><span>Lượt tìm kiếm</span><strong id="analytics-searches">0</strong></article>
-                        <article class="admin-stat-card"><span>Thêm vào giỏ</span><strong id="analytics-cart-adds">0</strong></article>
-                        <article class="admin-stat-card"><span>Bắt đầu checkout</span><strong id="analytics-checkouts">0</strong></article>
-                        <article class="admin-stat-card"><span>Đơn hàng</span><strong id="analytics-orders">0</strong></article>
-                        <article class="admin-stat-card"><span>Tương tác chatbot</span><strong id="analytics-chatbot">0</strong></article>
-                    </div>
-                    <div class="admin-analytics-conversions">
-                        <span>Tỷ lệ xem → giỏ: <strong id="analytics-view-cart-rate">0%</strong></span>
-                        <span>Tỷ lệ giỏ → checkout: <strong id="analytics-cart-order-rate">0%</strong></span>
-                        <span>Tỷ lệ checkout → đơn: <strong id="analytics-checkout-order-rate">0%</strong></span>
-                    </div>
-                    <div class="admin-analytics-grid">
-                        <section class="admin-detail-card">
-                            <h4 id="admin-analytics-chart-title">Hoạt động theo giờ</h4>
-                            <div id="admin-analytics-chart" class="admin-analytics-chart" role="img" aria-label="Biểu đồ hoạt động"></div>
-                        </section>
-                        <section class="admin-detail-card">
-                            <h4>Sản phẩm được quan tâm</h4>
-                            <ol id="admin-analytics-products" class="admin-analytics-list"></ol>
-                        </section>
-                        <section class="admin-detail-card">
-                            <h4>Từ khóa tìm kiếm phổ biến</h4>
-                            <ol id="admin-analytics-search-terms" class="admin-analytics-list"></ol>
-                        </section>
-                    </div>
-                    <div class="admin-management-actions">
-                        <button id="admin-analytics-more" class="admin-refresh" type="button" hidden>Tải thêm dữ liệu</button>
-                    </div>
+                <div id="tracking-lookup-result" class="tracking-lookup-result" aria-live="polite">
+                    <p class="customer-orders-message">Nhập email và mã đơn hàng để bắt đầu tra cứu.</p>
                 </div>
             </div>
         </section>
 
+        <section id="customer-order-route-detail" class="customer-order-route-detail" hidden>
+            <div class="container" id="customer-order-route-content"></div>
+        </section>
+                </div>
+            </div>
+        </section>
+
+
         <section class="promo section-padding">
             <div class="container promo-content">
                 <div>
-                    <span class="eyebrow">HOANGDZ STORE · ĐA THƯƠNG HIỆU</span>
+                    <span class="eyebrow">FRAUDGUARD AI · ĐA THƯƠNG HIỆU</span>
                     <h2>Đổi mới công nghệ.<br>Nâng tầm trải nghiệm.</h2>
                     <p>Khám phá thiết bị từ Apple, Samsung, ASUS, LG và Lenovo theo nhu cầu của bạn.</p>
                     <a href="#products" class="primary-button">
@@ -670,10 +418,17 @@
 
     </main>
 
+    <main id="order-receipt" hidden>
+        <section class="receipt-card">
+            <div id="order-receipt-content" aria-live="polite"></div>
+            <a class="primary-button" href="#products">Tiếp tục mua sắm</a>
+        </section>
+    </main>
+
     <footer class="footer">
         <div class="container footer-content">
             <div>
-                <a href="#" class="logo">HOANGDZ<span>STORE.</span></a>
+                <a href="#" class="logo">FraudGuard<span>AI.</span></a>
                 <p>Cửa hàng công nghệ dành cho phong cách sống hiện đại.</p>
             </div>
             <div>
@@ -686,13 +441,12 @@
             </div>
             <div>
                 <h3>Liên hệ</h3>
-                <p>Email mẫu: contact@hoangdzstore.example</p>
-                <p>Hotline mẫu: 0123 456 789</p>
+                <p>Thông tin liên hệ sẽ được cập nhật.</p>
             </div>
         </div>
         <div id="image-credits" class="image-credits container" hidden></div>
         <div class="copyright">
-            © 2026 HOANGDZ STORE. Website phục vụ mục đích học tập.
+            © 2026 FraudGuard AI. Website thương mại điện tử.
         </div>
     </footer>
 
@@ -728,44 +482,287 @@
         </div>
     </div>
 
-    <div id="checkout-modal" class="modal-overlay">
-        <div class="modal-box">
-            <button id="checkout-close" class="modal-close" aria-label="Đóng">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <h2>Thông tin đặt hàng</h2>
-            <form id="checkout-form">
-                <input name="customer" type="text" placeholder="Họ và tên" required>
-                <input name="phone" type="tel" placeholder="Số điện thoại" required>
-                <textarea name="address" placeholder="Địa chỉ giao hàng" required></textarea>
-                <label class="checkout-payment-label" for="checkout-payment">Phương thức thanh toán</label>
-                <select id="checkout-payment" name="payment_method">
-                    <option value="cod">Thanh toán khi nhận hàng (COD)</option>
-                    <option value="bank_transfer">Chuyển khoản ngân hàng thủ công</option>
-                </select>
-                <p class="checkout-payment-note">
-                    Chuyển khoản được xác nhận thủ công sau khi cửa hàng đối soát; đơn hàng không tự động đánh dấu đã thanh toán.
-                </p>
-                <button type="submit" class="primary-button">Xác nhận đặt hàng</button>
-            </form>
-        </div>
-    </div>
+    <dialog id="research-card-dialog" aria-labelledby="research-card-title">
+        <form method="dialog" class="account-form">
+            <h2 id="research-card-title">Xác thực giao dịch mô phỏng</h2>
+            <p>FraudGuard AI · Không thu tiền thật</p>
+            <p id="research-card-summary"></p>
+            <label>Mã xác thực<input name="verification" type="password" inputmode="numeric" autocomplete="off" maxlength="5" required></label>
+            <button class="primary-button" value="verify">Xác nhận</button>
+            <button class="secondary-button" value="cancel" formnovalidate>Hủy</button>
+        </form>
+    </dialog>
 
-    <div id="admin-login-modal" class="modal-overlay">
-        <div class="modal-box admin-login-box">
-            <button id="admin-login-close" class="modal-close" aria-label="Đóng">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <span class="eyebrow">ADMIN ACCESS</span>
-            <h2>Đăng nhập quản trị</h2>
-            <form id="admin-login-form">
-                <input name="email" type="email" placeholder="Email quản trị" autocomplete="username" required>
-                <input name="password" type="password" placeholder="Mật khẩu" autocomplete="current-password" required>
-                <p id="admin-login-error" class="admin-login-error" role="alert"></p>
-                <button type="submit" class="primary-button">Đăng nhập</button>
-            </form>
+    <main id="checkout-page" class="checkout-page" hidden>
+        <div class="checkout-page-inner">
+            <header class="checkout-page-header">
+                <a href="#home" class="checkout-page-logo" aria-label="FraudGuard AI - Trang chủ">
+                    FraudGuard<span>AI.</span>
+                </a>
+                <a id="checkout-back-to-cart" class="checkout-return-link" href="#cart">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    Quay lại giỏ hàng
+                </a>
+            </header>
+
+            <div class="checkout-page-layout">
+                <section class="checkout-main-column" aria-labelledby="checkout-title">
+                    <div class="checkout-page-heading">
+                        <span class="eyebrow">FraudGuard AI · THANH TOÁN</span>
+                        <h1 id="checkout-title">Thông tin người nhận</h1>
+                        <p>Kiểm tra thông tin giao hàng và phương thức thanh toán.</p>
+                    </div>
+                    <section id="checkout-resume-offer" class="checkout-security-notice" hidden>
+                        <p id="checkout-resume-message" role="status"></p>
+                        <button id="checkout-resume-existing" class="secondary-button" type="button">Tiếp tục đơn cũ</button>
+                        <button id="checkout-cancel-existing" class="secondary-button" type="button">Hủy đơn cũ để đặt lại</button>
+                        <a href="#cart">Quay lại giỏ hàng</a>
+                    </section>
+                    <form id="checkout-form">
+                        <section id="checkout-recipient-step" class="checkout-customer-fields" aria-label="Thông tin người nhận">
+                            <label class="checkout-customer-field shipping-full"><span>Họ và tên <span class="shipping-required">*</span></span><input maxlength="150" id="checkout-customer" name="customer" autocomplete="shipping name" required type="text"></label>
+                            <label class="checkout-customer-field"><span>Email <span class="shipping-required">*</span></span><input maxlength="254" id="checkout-email" name="email" autocomplete="shipping email" required type="email"></label>
+                            <label class="checkout-customer-field"><span>Số điện thoại <span class="shipping-required">*</span></span><input maxlength="20" id="checkout-phone" name="phone" autocomplete="shipping tel" required type="tel" aria-describedby="shipping-phone-error"><small id="shipping-phone-error" role="alert" hidden></small></label>
+                            <label class="checkout-customer-field shipping-full"><span id="shipping-line1-label">Địa chỉ cụ thể <span class="shipping-required">*</span></span><input maxlength="300" id="checkout-address" name="address" autocomplete="shipping address-line1" required type="text"></label>
+                            <label class="checkout-customer-field shipping-full"><span>Địa chỉ dòng 2 <span class="shipping-required"></span></span><input maxlength="300" id="checkout-shipping-line2" placeholder="Căn hộ, tầng hoặc phòng" name="line2" autocomplete="shipping address-line2" type="text"></label>
+                            <div class="checkout-customer-field" id="shipping-region">
+                                <label for="checkout-shipping-state">Tỉnh/Thành phố <span class="shipping-required">*</span></label>
+                                <input maxlength="100" id="checkout-shipping-state" name="state" autocomplete="off" aria-describedby="shipping-state-error" required>
+                                <select id="shipping-provinces" aria-label="Danh sách tỉnh, thành phố" size="6" tabindex="-1" hidden></select>
+                                <small id="shipping-state-error" role="alert" hidden></small>
+                            </div>
+                            <div class="checkout-customer-field" id="shipping-locality">
+                                <label for="checkout-shipping-city" id="shipping-locality-label">Phường/Xã <span class="shipping-required">*</span></label>
+                                <input maxlength="100" id="checkout-shipping-city" name="city" autocomplete="off" aria-describedby="shipping-city-error" required disabled>
+                                <select id="shipping-wards" aria-label="Danh sách phường, xã" size="6" tabindex="-1" hidden></select>
+                                <small id="shipping-city-error" role="alert" hidden></small>
+                            </div>
+                            <label class="checkout-customer-field"><span>Mã bưu chính <span class="shipping-required"></span></span><input maxlength="20" id="checkout-shipping-postalCode" name="postalCode" autocomplete="shipping postal-code" type="text"></label>
+                            <label class="checkout-customer-field"><span>Quốc gia <span class="shipping-required">*</span></span><select id="checkout-shipping-country" name="country" autocomplete="shipping country" required>
+                                            <option value="">Chọn quốc gia</option>
+                                            <option value="AU">Úc</option>
+                                            <option value="CA">Canada</option>
+                                            <option value="CN">Trung Quốc</option>
+                                            <option value="FR">Pháp</option>
+                                            <option value="DE">Đức</option>
+                                            <option value="HK">Hồng Kông</option>
+                                            <option value="IN">Ấn Độ</option>
+                                            <option value="ID">Indonesia</option>
+                                            <option value="IT">Ý</option>
+                                            <option value="JP">Nhật Bản</option>
+                                            <option value="MY">Malaysia</option>
+                                            <option value="NL">Hà Lan</option>
+                                            <option value="NZ">New Zealand</option>
+                                            <option value="PH">Philippines</option>
+                                            <option value="SG">Singapore</option>
+                                            <option value="KR">Hàn Quốc</option>
+                                            <option value="ES">Tây Ban Nha</option>
+                                            <option value="TH">Thái Lan</option>
+                                            <option value="GB">Vương quốc Anh</option>
+                                            <option value="US">Hoa Kỳ</option>
+                                            <option value="VN" selected>Việt Nam</option>
+                                        </select></label>
+                            <p id="checkout-recipient-error" class="checkout-validation-error" role="alert" hidden>
+                                Vui lòng nhập họ tên, số điện thoại và địa chỉ nhận hàng trước khi tiếp tục.
+                            </p>
+                            <button id="checkout-continue" type="button" class="primary-button">Tiếp tục thanh toán</button>
+                        </section>
+                        <section id="checkout-payment-step" hidden aria-label="Phương thức thanh toán">
+                            <p id="checkout-demo-banner" class="checkout-demo-banner" hidden>
+                                Môi trường này không tự xử lý giao dịch tiền thật.
+                            </p>
+                            <p id="checkout-payment-label" class="checkout-payment-label">Phương thức thanh toán</p>
+                            <div class="checkout-payment-methods" role="radiogroup" aria-labelledby="checkout-payment-label">
+                                <label class="checkout-payment-choice" for="checkout-stripe-method">
+                                    <input id="checkout-stripe-method" type="radio" name="payment_method" value="stripe_card" disabled>
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="fa-solid fa-credit-card"></i></span>
+                                    <span class="checkout-payment-choice-copy"><strong>Thẻ tín dụng / thẻ ghi nợ</strong><span id="checkout-stripe-availability">Thanh toán thẻ thử nghiệm hiện chưa khả dụng</span></span>
+                                </label>
+                                <label id="checkout-vnpay-choice" class="checkout-payment-choice" hidden>
+                                    <input type="radio" name="payment_method" value="vnpay">
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="fa-solid fa-wallet"></i></span>
+                                    <span class="checkout-payment-choice-copy"><strong>VNPAY</strong><span>Chọn cách thanh toán trên cổng VNPAY</span></span>
+                                </label>
+                                <label class="checkout-payment-choice" for="checkout-payment-cod">
+                                    <input id="checkout-payment-cod" type="radio" name="payment_method" value="cod" checked>
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
+                                        <i class="fa-solid fa-truck-fast"></i>
+                                    </span>
+                                    <span class="checkout-payment-choice-copy">
+                                        <strong>COD</strong>
+                                        <span>Thanh toán khi nhận hàng</span>
+                                    </span>
+                                </label>
+                                <label class="checkout-payment-choice" for="checkout-payment-bank">
+                                    <input id="checkout-payment-bank" type="radio" name="payment_method" value="bank_transfer">
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
+                                        <i class="fa-solid fa-building-columns"></i>
+                                    </span>
+                                    <span class="checkout-payment-choice-copy">
+                                        <strong>CHUYỂN KHOẢN</strong>
+                                        <span>Xác nhận thủ công sau khi đối soát</span>
+                                    </span>
+                                </label>
+                            </div>
+                            <section id="checkout-billing-section" class="checkout-billing-section" hidden aria-labelledby="checkout-billing-title">
+                                <h3 id="checkout-billing-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Địa chỉ thanh toán</h3>
+                                <label class="checkout-billing-same-as-shipping" for="checkout-billing-same-as-shipping">
+                                    <input id="checkout-billing-same-as-shipping" type="checkbox" checked>
+                                    <span>Giống địa chỉ giao hàng</span>
+                                </label>
+                                <div class="checkout-billing-fields" hidden>
+                                    <label class="checkout-billing-field" for="checkout-billing-name"><span>Họ và tên <span aria-hidden="true">*</span></span>
+                                        <input id="checkout-billing-name" name="billing_name" type="text" autocomplete="billing name" maxlength="150" required>
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-phone"><span>Số điện thoại <span aria-hidden="true">*</span></span>
+                                        <input id="checkout-billing-phone" name="billing_phone" type="tel" autocomplete="billing tel" maxlength="20" required>
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-line1"><span>Địa chỉ dòng 1 <span aria-hidden="true">*</span></span>
+                                        <input id="checkout-billing-line1" name="billing_line1" type="text" autocomplete="billing address-line1" maxlength="200" required>
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-line2"><span>Địa chỉ dòng 2 <span class="checkout-billing-optional">(Không bắt buộc)</span></span>
+                                        <input id="checkout-billing-line2" name="billing_line2" type="text" autocomplete="billing address-line2" maxlength="200" placeholder="Căn hộ, phòng, tầng, đơn vị...">
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-city"><span>Thành phố <span id="checkout-billing-city-required" aria-hidden="true">*</span></span>
+                                        <input id="checkout-billing-city" name="billing_city" type="text" autocomplete="billing address-level2" maxlength="100" required>
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-state"><span>Tỉnh / Thành phố <span id="checkout-billing-state-required" aria-hidden="true" hidden>*</span></span>
+                                        <input id="checkout-billing-state" name="billing_state" type="text" autocomplete="billing address-level1" maxlength="100">
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-postal"><span>Mã bưu chính <span id="checkout-billing-postal-required" aria-hidden="true" hidden>*</span></span>
+                                        <input id="checkout-billing-postal" name="billing_postal_code" type="text" autocomplete="billing postal-code" maxlength="16">
+                                    </label>
+                                    <label class="checkout-billing-field" for="checkout-billing-country"><span>Quốc gia <span id="checkout-billing-country-required" aria-hidden="true">*</span></span>
+                                        <select id="checkout-billing-country" name="billing_country" autocomplete="billing country" required>
+                                            <option value="">Chọn quốc gia</option>
+                                            <option value="AU">Úc</option>
+                                            <option value="CA">Canada</option>
+                                            <option value="CN">Trung Quốc</option>
+                                            <option value="FR">Pháp</option>
+                                            <option value="DE">Đức</option>
+                                            <option value="HK">Hồng Kông</option>
+                                            <option value="IN">Ấn Độ</option>
+                                            <option value="ID">Indonesia</option>
+                                            <option value="IT">Ý</option>
+                                            <option value="JP">Nhật Bản</option>
+                                            <option value="MY">Malaysia</option>
+                                            <option value="NL">Hà Lan</option>
+                                            <option value="NZ">New Zealand</option>
+                                            <option value="PH">Philippines</option>
+                                            <option value="SG">Singapore</option>
+                                            <option value="KR">Hàn Quốc</option>
+                                            <option value="ES">Tây Ban Nha</option>
+                                            <option value="TH">Thái Lan</option>
+                                            <option value="GB">Vương quốc Anh</option>
+                                            <option value="US">Hoa Kỳ</option>
+                                            <option value="VN">Việt Nam</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <input id="checkout-billing-address" type="hidden" name="billing_address" value="">
+                            </section>
+                            <section id="checkout-stripe-fields" class="checkout-card-panel" hidden aria-labelledby="checkout-card-title">
+                                <div class="checkout-card-heading">
+                                    <div class="checkout-card-heading-copy">
+                                        <h3 id="checkout-card-title">Thẻ tín dụng / thẻ ghi nợ</h3>
+                                        <p class="checkout-payment-note">Thanh toán an toàn bằng thẻ. Thông tin thẻ của bạn được Stripe bảo vệ.</p>
+                                    </div>
+                                    <div class="checkout-card-brands" aria-label="Chấp nhận thẻ Visa và Mastercard">
+                                        <i class="fa-brands fa-cc-visa" aria-hidden="true"></i>
+                                        <i class="fa-brands fa-cc-mastercard" aria-hidden="true"></i>
+                                    </div>
+                                </div>
+                                <label class="stripe-cardholder-field" for="stripe-cardholder-name"><span>Tên chủ thẻ <span aria-hidden="true">*</span></span>
+                                    <input id="stripe-cardholder-name" type="text" autocomplete="cc-name" maxlength="120" aria-required="true">
+                                </label>
+                                <label class="stripe-element-label"><span>Số thẻ <span aria-hidden="true">*</span></span>
+                                    <span id="stripe-card-number" class="stripe-element-input"></span>
+                                </label>
+                                <div class="stripe-card-details">
+                                    <label class="stripe-element-label"><span>Ngày hết hạn <span aria-hidden="true">*</span></span>
+                                        <span id="stripe-card-expiry" class="stripe-element-input"></span>
+                                    </label>
+                                    <label class="stripe-element-label"><span>Mã bảo mật (CVV) <span aria-hidden="true">*</span></span>
+                                        <span id="stripe-card-cvc" class="stripe-element-input"></span>
+                                    </label>
+                                </div>
+                            </section>
+                            <label id="checkout-vnpay-channel-label" class="checkout-payment-label" hidden>Cách thanh toán qua VNPAY
+                                <select id="checkout-vnpay-channel">
+                                    <option value="VNPAYQR" hidden>VNPAY QR</option>
+                                    <option value="VNBANK" hidden>Thẻ ATM nội địa</option>
+                                    <option value="INTCARD" hidden>Thẻ quốc tế qua VNPAY</option>
+                                </select>
+                            </label>
+                            <section id="checkout-shipping-panel" class="checkout-shipping-panel" hidden>
+                                <label class="checkout-payment-label" for="checkout-shipping-method">Phương thức giao hàng</label>
+                                <select id="checkout-shipping-method"></select>
+                                <p id="checkout-shipping-estimate" class="checkout-payment-note"></p>
+                                <button id="checkout-shipping-update" class="secondary-button" type="button">
+                                    Cập nhật phương thức giao hàng
+                                </button>
+                            </section>
+                            <section id="checkout-cod-panel" class="checkout-cod-panel">
+                                <i class="fa-solid fa-box" aria-hidden="true"></i>
+                                <div>
+                                    <h3>Thanh toán khi nhận hàng</h3>
+                                    <p>Bạn thanh toán trực tiếp khi nhận đơn. Đơn hàng chỉ được tạo sau khi bạn xác nhận.</p>
+                                </div>
+                            </section>
+                            <section id="checkout-bank-transfer-panel" class="checkout-bank-transfer-panel" hidden>
+                                <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                                <div>
+                                    <h3>Chuyển khoản ngân hàng thủ công</h3>
+                                    <p>
+                                        Đơn hàng vẫn ở trạng thái chưa thanh toán cho đến khi cửa hàng đối soát.
+                                        Không có ngân hàng hoặc cổng thanh toán nào được gọi tự động.
+                                    </p>
+                                </div>
+                            </section>
+                            <section id="checkout-vnpay-panel" class="checkout-bank-transfer-panel" hidden>
+                                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                <div>
+                                    <h3>Thanh toán qua VNPAY</h3>
+                                    <p>Bạn sẽ được chuyển đến trang thanh toán do VNPAY vận hành. Không nhập thông tin thẻ trên website này.</p>
+                                </div>
+                            </section>
+                            <section id="checkout-security-step" class="checkout-security-notice" aria-labelledby="checkout-security-heading" hidden>
+                                <h3 id="checkout-security-heading">Xác thực bảo mật</h3>
+                                <p id="checkout-risk-status" role="status"></p>
+                                <button id="checkout-review-refresh" type="button" class="secondary-button" hidden>Kiểm tra trạng thái đơn</button>
+                            </section>
+                            <button id="checkout-change-payment" type="button" class="secondary-button" hidden>Hủy đơn chưa thanh toán để đặt lại</button>
+                            <div class="checkout-step-actions">
+                                <button id="checkout-back" type="button" class="secondary-button">Quay lại thông tin</button>
+                                <button type="submit" class="primary-button">XÁC NHẬN ĐẶT HÀNG</button>
+                            </div>
+                        </section>
+                    </form>
+                </section>
+                <aside class="checkout-summary-column" aria-label="Tóm tắt đơn hàng">
+                    <details id="checkout-summary-details" class="checkout-summary-details" open>
+                        <summary>
+                            <span id="checkout-preview-title">Tóm tắt đơn hàng</span>
+                            <span id="checkout-item-count"></span>
+                        </summary>
+                        <div class="checkout-order-preview">
+                            <div id="checkout-order-items" class="checkout-order-items" aria-live="polite"></div>
+                            <div class="checkout-price-summary" aria-live="polite">
+                                <div><span>Tạm tính sản phẩm</span><strong id="checkout-subtotal">0đ</strong></div>
+                                <div><span>Giảm giá sản phẩm</span><strong id="checkout-discount">0đ</strong></div>
+                                <div id="checkout-shipping-summary-row" hidden>
+                                    <span>Phí giao hàng</span><strong id="checkout-shipping-fee">Chưa cập nhật</strong>
+                                </div>
+                                <div class="checkout-grand-total"><span>Tổng thanh toán</span><strong id="checkout-total">0đ</strong></div>
+                            </div>
+                        </div>
+                    </details>
+                </aside>
+            </div>
         </div>
-    </div>
+    </main>
+
+
 
     <div id="customer-login-modal" class="modal-overlay">
         <div class="modal-box customer-account-box">
@@ -773,7 +770,7 @@
                 <i class="fa-solid fa-xmark"></i>
             </button>
             <div id="account-auth-view">
-                <span class="eyebrow">HOANGDZ STORE</span>
+                <span class="eyebrow">FraudGuard AI</span>
                 <h2 id="account-auth-title">Đăng nhập tài khoản</h2>
                 <div class="account-tabs" role="tablist" aria-label="Tài khoản">
                     <button class="account-tab active" type="button" data-auth-mode="login" aria-selected="true">Đăng nhập</button>
@@ -793,9 +790,14 @@
                     <button type="submit" class="primary-button">Đăng nhập</button>
                 </form>
                 <form id="customer-register-form" class="account-form" hidden>
-                    <label>Họ và tên
-                        <input name="full_name" type="text" minlength="2" maxlength="150" autocomplete="name" required>
-                    </label>
+                    <div class="account-name-fields">
+                        <label>Họ và tên đệm
+                            <input name="name_prefix" type="text" maxlength="120" required>
+                        </label>
+                        <label>Tên
+                            <input name="given_name" type="text" maxlength="30" autocomplete="given-name" required>
+                        </label>
+                    </div>
                     <label>Email
                         <input name="email" type="email" autocomplete="email" required>
                     </label>
@@ -819,14 +821,20 @@
                 </form>
             </div>
             <div id="account-profile-view" hidden>
-                <span class="eyebrow">TÀI KHOẢN HOANGDZ STORE</span>
+                <span class="eyebrow">TÀI KHOẢN FraudGuard AI</span>
                 <h2>Thông tin tài khoản</h2>
                 <p id="account-role-label" class="account-role-label"></p>
                 <p id="account-profile-message" class="account-form-message" role="status"></p>
+
                 <form id="account-profile-form" class="account-form">
-                    <label>Họ và tên
-                        <input name="full_name" type="text" minlength="2" maxlength="150" required>
-                    </label>
+                    <div class="account-name-fields">
+                        <label>Họ và tên đệm
+                            <input name="name_prefix" type="text" maxlength="120">
+                        </label>
+                        <label>Tên
+                            <input name="given_name" type="text" maxlength="30" autocomplete="given-name" required>
+                        </label>
+                    </div>
                     <label>Email
                         <input id="account-email" type="email" readonly>
                     </label>
@@ -870,26 +878,21 @@
 
     <div id="customer-order-modal" class="modal-overlay">
         <div class="modal-box customer-order-modal-box">
-            <button id="customer-order-close" class="modal-close" aria-label="Đóng chi tiết">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="customer-order-modal-header">
+                <button id="customer-order-close" class="modal-close" aria-label="Đóng chi tiết">
+                    <span aria-hidden="true">×</span>
+                </button>
+            </div>
             <div id="customer-order-detail"></div>
         </div>
     </div>
 
-    <div id="admin-order-modal" class="modal-overlay">
-        <div class="modal-box admin-order-modal-box">
-            <button id="admin-order-close" class="modal-close" aria-label="Đóng chi tiết">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <div id="admin-order-detail"></div>
-        </div>
-    </div>
+
 
     <div id="toast" class="toast"></div>
 
     <aside id="analytics-consent-banner" class="analytics-consent-banner" aria-label="Tùy chọn phân tích" hidden>
-        <p>Cho phép HOANGDZ STORE ghi nhận số liệu sử dụng ẩn danh để cải thiện trải nghiệm? Không ghi email, số điện thoại hay nội dung trò chuyện.</p>
+        <p>Cho phép FraudGuard AI ghi nhận số liệu sử dụng ẩn danh để cải thiện trải nghiệm? Không ghi email, số điện thoại hay nội dung trò chuyện.</p>
         <div>
             <button id="analytics-consent-decline" type="button">Không đồng ý</button>
             <button id="analytics-consent-accept" type="button">Đồng ý</button>
@@ -898,12 +901,12 @@
 
     <button id="chatbot-toggle" class="chatbot-toggle" type="button" aria-expanded="false" aria-controls="chatbot-panel">
         <i class="fa-solid fa-robot" aria-hidden="true"></i>
-        Hỏi HOANGDZ
+        Hỏi FraudGuard AI
     </button>
-    <section id="chatbot-panel" class="chatbot-panel" aria-label="Trợ lý tư vấn HOANGDZ STORE" hidden>
+    <section id="chatbot-panel" class="chatbot-panel" aria-label="Trợ lý tư vấn FraudGuard AI" hidden>
         <header class="chatbot-header">
             <div>
-                <strong>Trợ lý HOANGDZ STORE</strong>
+                <strong>Trợ lý FraudGuard AI</strong>
                 <span id="chatbot-status" role="status">Đang kiểm tra trạng thái...</span>
             </div>
             <button id="chatbot-close" type="button" aria-label="Đóng trợ lý">×</button>
@@ -911,6 +914,18 @@
         <div id="chatbot-messages" class="chatbot-messages" aria-live="polite">
             <p class="chatbot-message assistant">Xin chào! Tôi có thể tư vấn sản phẩm dựa trên danh mục và tồn kho hiện tại.</p>
         </div>
+        <div class="chatbot-suggestions" aria-label="Câu hỏi tư vấn gợi ý">
+            <button type="button" data-chatbot-prompt="Tôi là sinh viên, nên chọn laptop nào?">Laptop cho sinh viên</button>
+            <button type="button" data-chatbot-prompt="Tư vấn laptop dưới 10 triệu để học tập">Học tập dưới 10 triệu</button>
+            <button type="button" data-chatbot-prompt="So sánh hai sản phẩm trong danh mục">So sánh sản phẩm</button>
+        </div>
+        <section id="chatbot-comparison" class="chatbot-comparison" aria-label="So sánh sản phẩm đã chọn" hidden>
+            <header>
+                <strong>So sánh sản phẩm <span id="chatbot-compare-count">0</span>/3</strong>
+                <button id="chatbot-compare-clear" type="button">Xóa</button>
+            </header>
+            <div id="chatbot-comparison-content"></div>
+        </section>
         <form id="chatbot-form" class="chatbot-form">
             <label class="sr-only" for="chatbot-input">Tin nhắn tư vấn</label>
             <textarea id="chatbot-input" maxlength="1200" rows="2" placeholder="Bạn đang tìm sản phẩm nào?" required disabled></textarea>
@@ -930,6 +945,8 @@
 
     <script src="assets/images/manifest.js"></script>
     <script src="js/config.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/checkout-idempotency.js"></script>
+    <script src="js/stripe-card.js?v=checkout-type-3"></script>
+    <script src="js/app.js?v=vn-address-1"></script>
 </body>
 </html>
