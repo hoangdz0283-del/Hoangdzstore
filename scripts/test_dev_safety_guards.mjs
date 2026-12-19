@@ -118,12 +118,13 @@ try {
   const fixture = "https://dev-fixture.trycloudflare.com";
   const withUrl = url => ({ ...remoteConfig, vars: { ...remoteConfig.vars, FRAUDGUARD_API_URL: url } });
   if (remoteConfig.vars.FRAUDGUARD_API_URL === devUrlPlaceholder) {
+    runBlockedScript("check_remote_dev_config.mjs", {}, /FRAUDGUARD_API_URL placeholder/);
     assert.match(getRemoteDevConfigError(remoteConfig, productionConfig), /FRAUDGUARD_API_URL/);
     remoteConfig.vars.FRAUDGUARD_API_URL = fixture; // In-memory fixture only.
   }
   assert.equal(getRemoteDevConfigError(remoteConfig, productionConfig), null);
   for (const url of [undefined, "", devUrlPlaceholder, "http://dev.domain.com","https://localhost",
-    "https://a.localhost", "https://router.lan", "https://host.local", "https://10.0.0.5",
+    "https://a.localhost", "https://localhost.localdomain", "https://router.lan", "https://host.local", "https://10.0.0.5",
     "https://[::1]", "https://[fd00::1]", "https://[::ffff:127.0.0.1]", "https://127.1",
     "https://2130706433", "https://0x7f000001", "https://name@domain.com", fixture + "/api",
     fixture + "?x", fixture + "#frag", fixture + ":443"]) {

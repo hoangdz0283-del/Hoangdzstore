@@ -48,7 +48,7 @@ function validRiskOrigin(value) {
   try {
     const { hostname } = new URL(value);
     if (isIP(hostname) || hostname.length > 253 || !hostname.includes(".")) return false;
-    if (/(^|\.)(localhost|local|internal|lan|home|arpa|invalid|test|example|onion)$/.test(hostname)) return false;
+    if (/(^|\.)(localhost|localdomain|local|internal|lan|home|arpa|invalid|test|example|onion)$/.test(hostname)) return false;
     return hostname.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
   } catch { return false; }
 }
@@ -130,6 +130,9 @@ export function getRemoteDevConfigError(config, production, phase = "normal") {
     return "DEV CORS must use the exact DEV Pages origin and, optionally, one exact Pages deployment hostname.";
   }
 
+  if (vars.FRAUDGUARD_API_URL === devUrlPlaceholder) {
+    return "Replace the FRAUDGUARD_API_URL placeholder with your HTTPS tunnel origin. See docs/DEV_DEPLOY_STEPS.md.";
+  }
   if (!Object.hasOwn(vars, "FRAUDGUARD_API_URL") || !validRiskOrigin(vars.FRAUDGUARD_API_URL)) {
     return "Set FRAUDGUARD_API_URL to a public HTTPS DEV hostname (no credentials, port, path, query or placeholder).";
   }

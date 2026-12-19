@@ -95,10 +95,16 @@ if ($risk -notmatch '^https://[a-z0-9-]+[.]trycloudflare[.]com$' -or !$original.
 $normal = $original.Replace($placeholder,$risk)
 [IO.File]::WriteAllText($cfg,$normal,$utf8)
 function Assert-DevExit { if ($LASTEXITCODE -ne 0) { throw "Dừng vì lệnh trả mã $LASTEXITCODE" } }
-node scripts/check_remote_dev_config.mjs
-Assert-DevExit
-$code = curl.exe -sS -o NUL -w '%{http_code}' -X POST "$risk/api/integration/evaluate" -H 'Content-Type: application/json' --data '{}'
-if ($code -ne '403') { throw 'Proxy chưa trả 403 cho yêu cầu thiếu khóa. Kiểm tra tunnel.' }
+try {
+    node scripts/check_remote_dev_config.mjs
+    Assert-DevExit
+    $code = curl.exe -sS --max-time 15 -o NUL -w '%{http_code}' -X POST "$risk/api/integration/evaluate" -H 'Content-Type: application/json' --data '{}'
+    Assert-DevExit
+    if ($code -ne '403') { throw 'Proxy chưa trả 403 cho yêu cầu thiếu khóa. Kiểm tra tunnel.' }
+} catch {
+    if ([IO.File]::ReadAllText($cfg) -ceq $normal) { [IO.File]::WriteAllText($cfg,$original,$utf8) }
+    throw
+}
 & $wr login
 Assert-DevExit
 & $wr whoami
@@ -128,6 +134,8 @@ Hai giá trị công khai STRIPE_PUBLISHABLE_KEY và VNPAY_TMN_CODE dùng bindin
 ~~~powershell
 function Set-DevSecrets {
     param([ValidateSet('Core','Stripe','VNPAY')][string]$Group = 'Core')
+    if ($env:HOANGDZ_CONFIRM_ZERO_COST -ne '1') { throw 'Chưa xác nhận Billing' }
+    if ([IO.File]::ReadAllText($cfg) -cne $normal) { throw 'Config DEV đã đổi' }
     node scripts/check_remote_dev_config.mjs
     Assert-DevExit
     & $wr secret list --config $cfg
