@@ -7,6 +7,8 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -38,6 +40,43 @@ export const APPROVED_DEV_MIGRATIONS = Object.freeze([
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const databaseIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Only an HTTPS origin is accepted. The Worker appends /api/integration/evaluate.
+export const devUrlPlaceholder = "https://replace-with-your-dev-tunnel.invalid";
+function validRiskOrigin(value) {
+  if (typeof value !== "string" || !/^https:\/\/[a-z0-9.-]+\/?$/i.test(value)) return false;
+  try {
+    const { hostname } = new URL(value);
+    if (isIP(hostname) || hostname.length > 253 || !hostname.includes(".")) return false;
+    if (/(^|\.)(localhost|local|internal|lan|home|arpa|invalid|test|example|onion)$/.test(hostname)) return false;
+    return hostname.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+  } catch { return false; }
+}
+
+const reserved = new BlockList();
+for (const cidr of ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+  "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24",
+  "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"]) {
+  const [address, bits] = cidr.split("/");
+  reserved.addSubnet(address, Number(bits));
+}
+const globalV6 = new BlockList();
+globalV6.addSubnet("2000::", 3, "ipv6");
+for (const [address, bits] of [["2001::",23], ["2001:db8::",32], ["2002::",16], ["3fff::",20]]) {
+  reserved.addSubnet(address, bits, "ipv6");
+}
+
+export async function hasPublicRiskDns(value, resolveHost = lookup) {
+  if (!validRiskOrigin(value)) return false;
+  try {
+    const answers = await resolveHost(new URL(value).hostname, { all: true });
+    return answers.length > 0 && answers.every(({ address }) => {
+      const family = isIP(address);
+      if (family === 4) return !reserved.check(address);
+      return family === 6 && globalV6.check(address, "ipv6") && !reserved.check(address, "ipv6");
+    });
+  } catch { return false; }
+}
 
 export function getRemoteDevConfigError(config, production, phase = "normal") {
   if (!["normal", "frozen"].includes(phase)) return "Unknown DEV phase.";
@@ -91,7 +130,11 @@ export function getRemoteDevConfigError(config, production, phase = "normal") {
     return "DEV CORS must use the exact DEV Pages origin and, optionally, one exact Pages deployment hostname.";
   }
 
+  if (!validRiskOrigin(vars.FRAUDGUARD_API_URL)) {
+    return "Set FRAUDGUARD_API_URL to a public HTTPS DEV hostname (no credentials, port, path, query or placeholder).";
+  }
   const expectedVars = {
+    FRAUDGUARD_API_URL: vars.FRAUDGUARD_API_URL,
     ANALYTICS_MODE: "demo",
     DEMO_CHECKOUT_MODE: "true",
     CHECKOUT_WRITE_FREEZE: phase === "frozen" ? "true" : "false",

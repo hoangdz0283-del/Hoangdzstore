@@ -21,6 +21,8 @@ import {
   getPagesDevConfigError,
   getPendingMigrationNames,
   getRemoteDevConfigError,
+  devUrlPlaceholder,
+  hasPublicRiskDns,
   isApprovedDevMigrationBatch,
   verifyBackupArtifact,
   verifyEncryptedBackupArtifact,
@@ -113,7 +115,32 @@ try {
   const remoteConfig = readJsonc(join(projectRoot, "wrangler.remote-dev.draft.jsonc"));
   const productionConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.jsonc"), "utf8"));
   const pagesConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.pages-dev.jsonc"), "utf8"));
+  const fixture = "https://dev-fixture.trycloudflare.com";
+  const withUrl = url => ({ ...remoteConfig, vars: { ...remoteConfig.vars, FRAUDGUARD_API_URL: url } });
+  if (remoteConfig.vars.FRAUDGUARD_API_URL === devUrlPlaceholder) {
+    assert.match(getRemoteDevConfigError(remoteConfig, productionConfig), /FRAUDGUARD_API_URL/);
+    remoteConfig.vars.FRAUDGUARD_API_URL = fixture; // In-memory fixture only.
+  }
   assert.equal(getRemoteDevConfigError(remoteConfig, productionConfig), null);
+  for (const url of [undefined, "", devUrlPlaceholder, "http://dev.domain.com","https://localhost",
+    "https://a.localhost", "https://router.lan", "https://host.local", "https://10.0.0.5",
+    "https://[::1]", "https://[fd00::1]", "https://[::ffff:127.0.0.1]", "https://127.1",
+    "https://2130706433", "https://0x7f000001", "https://name@domain.com", fixture + "/api",
+    fixture + "?x", fixture + "#frag", fixture + ":443"]) {
+    assert.match(getRemoteDevConfigError(withUrl(url), productionConfig), /FRAUDGUARD_API_URL/);
+  }
+  const extra = withUrl(fixture);
+  extra.vars.EXTRA = "not allowed";
+  assert.match(getRemoteDevConfigError(extra, productionConfig), /approved DEV-only/);
+  const dns = (...addresses) => hasPublicRiskDns(fixture, async () => addresses.map(address => ({address})));
+  assert.equal(await dns("1.1.1.1", "2606:4700:4700::1111"), true);
+  for (const address of ["10.1.2.3","172.16.0.1","192.168.0.1","169.254.169.254","127.0.0.1",
+    "100.64.1.1", "::1", "fc00::1", "fe80::1", "::ffff:10.1.2.3"]) {
+    assert.equal(await dns("1.1.1.1", address), false);
+  }
+  assert.equal(await dns(), false);
+  assert.equal(await hasPublicRiskDns(fixture, async () => { throw Error("offline"); }), false);
+  console.log("PASS DEV HTTPS origin, exact vars, placeholder and DNS checks (offline fixtures).");
   const frozen = { ...remoteConfig, vars: { ...remoteConfig.vars, CHECKOUT_WRITE_FREEZE: "true" } };
   assert.equal(getRemoteDevConfigError(frozen, productionConfig, "frozen"), null);
   assert.ok(getRemoteDevConfigError(remoteConfig, productionConfig, "frozen"));
