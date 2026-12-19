@@ -38,6 +38,8 @@ if (args.includes("--help")) {
 }
 requireZeroCostConfirmation("remote D1 backup");
 
+const frozen = args[0] === "--frozen";
+if (frozen) args.shift();
 const outputFlag = args.indexOf("--output");
 if (args.length && (outputFlag !== 0 || args.length !== 2 || !args[1])) {
   usage();
@@ -62,7 +64,7 @@ if (existsSync(outputPath) || existsSync(`${outputPath}.verified.json`)) {
 
 mkdirSync(dirname(outputPath), { recursive: true });
 assertBackupOutsideRepository(outputPath);
-run([join(projectRoot, "scripts", "check_remote_dev_config.mjs")], "DEV config preflight");
+run([join(projectRoot, "scripts", "check_remote_dev_config.mjs"), frozen ? "frozen" : "normal"], "DEV config preflight");
 const remoteEnv = { ...process.env, CLOUDFLARE_ACCOUNT_ID: DEV_BACKUP_TARGET.accountId };
 run([
   wranglerCliPath,

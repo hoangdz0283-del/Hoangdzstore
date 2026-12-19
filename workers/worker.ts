@@ -44,9 +44,6 @@ interface Env extends AiEnvironment, StripeConfig {
   VNPAY_HASH_SECRET?: string;
   VNPAY_RETURN_URL?: string;
   VNPAY_IPN_URL?: string;
-  VNPAY_PRODUCTION_API?: {
-    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-  };
   SECRET_KEY: string;
   CORS_ORIGINS: string;
 }
@@ -1869,17 +1866,6 @@ function vnpayIpnResponse(code: string, message: string): Response {
   return json({ RspCode: code, Message: message });
 }
 
-async function forwardVnpayIpn(request: Request, env: Env): Promise<Response> {
-  if (request.url.length > 8192) return vnpayIpnResponse("97", "Invalid signature");
-  const productionApi = env.VNPAY_PRODUCTION_API;
-  if (!productionApi) return vnpayIpnResponse("99", "VNPAY IPN forwarding is not configured");
-  const destination = new URL(
-    "https://hoangdz-store-api.hoangdz0283.workers.dev/api/payments/vnpay/ipn"
-  );
-  destination.search = new URL(request.url).search;
-  return productionApi.fetch(new Request(destination, { method: "GET", redirect: "manual" }));
-}
-
 async function syncCardIntent(env: Env, order: OrderRow, intent: CardIntent) {
   if (intent.metadata.order_id !== String(order.id) || (intent.metadata.store_customer_id !== undefined && intent.metadata.store_customer_id !== String(order.user_id)) || intent.currency !== "vnd" || intent.amount !== order.total_amount) {
     fail(409, "Thông tin thanh toán thẻ không khớp với đơn hàng.");
@@ -3146,9 +3132,6 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/api/payments/vnpay/ipn" && method === "GET") {
-    if (env.VNPAY_PRODUCTION_API) {
-      return forwardVnpayIpn(request, env);
-    }
     return handleVnpayIpn(request, env);
   }
 
@@ -4073,6 +4056,12 @@ export default {
     }
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
+    }
+    const probe = new URL(request.url);
+    if (request.method === "GET" && probe.origin === "https://hoangdz-store-api-dev.hoangdz0283.workers.dev" &&
+        probe.pathname === "/api/dev/checkout-freeze") {
+      return Response.json({ freeze: env.CHECKOUT_WRITE_FREEZE, nonce: probe.searchParams.get("nonce") },
+        { headers: { "Cache-Control": "no-store" } });
     }
     if (env.CHECKOUT_WRITE_FREEZE === "true" && isCheckoutWriteRequest(request)) {
       return json({ detail: "Thanh toán tạm thời gián đoạn để bảo trì dữ liệu." }, 503, cors);

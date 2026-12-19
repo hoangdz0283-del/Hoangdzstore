@@ -11,6 +11,7 @@
     "test:utf8": "node scripts/test_utf8_content.mjs",
     "deploy:api": "node scripts/check_worker_deploy.mjs && wrangler deploy",
     "deploy:api:dev": "node scripts/deploy_worker_dev.mjs",
+    "d1:backup:dev:encrypt": "node scripts/encrypt_d1_dev.mjs",
     "d1:backup:dev": "node scripts/backup_d1_dev.mjs",
     "d1:local:migrate": "wrangler d1 migrations apply hoangdzstore-local --local --config wrangler.dev.jsonc",
     "d1:migrate:dev": "node scripts/migrate_d1_dev.mjs",

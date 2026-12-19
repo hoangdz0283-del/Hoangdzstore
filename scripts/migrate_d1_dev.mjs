@@ -1,3 +1,4 @@
+import { verifyDevFreeze } from "./dev_freeze.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -11,6 +12,7 @@ import {
   isApprovedDevMigrationBatch,
   requireZeroCostConfirmation,
   verifyBackupArtifact,
+  verifyEncryptedBackupArtifact,
 } from "./dev_remote_safety.mjs";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,7 +50,8 @@ if (remoteConfig.vars?.CHECKOUT_WRITE_FREEZE !== "true") {
   throw new Error("DEV checkout write freeze is not enabled; no migration was applied.");
 }
 
-const absoluteEncryptedBackupPath = resolve(encryptedBackupPath);
+const absoluteEncryptedBackupPath = await verifyEncryptedBackupArtifact(encryptedBackupPath);
+run([join(projectRoot, "scripts", "check_remote_dev_config.mjs"), "frozen"], "Frozen DEV preflight");
 const encryptedManifestPath = `${absoluteEncryptedBackupPath}.verified.json`;
 if (!existsSync(absoluteEncryptedBackupPath) || !existsSync(encryptedManifestPath)) {
   throw new Error("The verified AES-256-GCM archive or its manifest is missing.");
@@ -64,12 +67,14 @@ if (encryptedManifest.cipher !== "AES-256-GCM" ||
   throw new Error("The encrypted DEV backup does not match its verified manifest; migration blocked.");
 }
 
+await verifyDevFreeze(true);
 const temporaryBackupDirectory = mkdtempSync(join(tmpdir(), "hoangdz-d1-migration-"));
 const backupPath = join(temporaryBackupDirectory, "hoangdzstore-db-dev.sql");
 const previousBackupPath = process.env.HOANGDZ_DEV_D1_BACKUP;
 try {
   run([
     join(projectRoot, "scripts", "backup_d1_dev.mjs"),
+    "--frozen",
     "--output",
     backupPath,
   ], "Temporary DEV D1 backup", {
@@ -89,7 +94,7 @@ try {
   process.env.HOANGDZ_DEV_D1_BACKUP = backupPath;
   await verifyBackupArtifact();
   run([
-    join(projectRoot, "scripts", "check_remote_dev_config.mjs"),
+    join(projectRoot, "scripts", "check_remote_dev_config.mjs"), "frozen",
   ], "DEV config preflight", env);
 
   const ledger = spawnSync(process.execPath, [
@@ -126,6 +131,7 @@ try {
       "refusing to apply unexpected, partial, reordered, or duplicate migrations."
     );
   } else {
+    await verifyDevFreeze(true);
     run([
       wranglerCliPath,
       "d1",
@@ -137,6 +143,7 @@ try {
       remoteConfigPath,
     ], "DEV migration apply", env);
   }
+  console.log("Verify schema, set CHECKOUT_WRITE_FREEZE=false in DEV config, then run npm run deploy:api:dev -- --thaw.");
 } finally {
   if (previousBackupPath === undefined) delete process.env.HOANGDZ_DEV_D1_BACKUP;
   else process.env.HOANGDZ_DEV_D1_BACKUP = previousBackupPath;

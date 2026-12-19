@@ -9,7 +9,9 @@ function block(reason) {
   process.exit(1);
 }
 
-const configError = getRemoteDevConfigError(config, production);
+const phase = process.argv[2] ?? "normal";
+if (process.argv.length > 3) block("Unexpected preflight arguments.");
+const configError = getRemoteDevConfigError(config, production, phase);
 if (configError) block(configError);
 
 console.log("DEV Worker config is isolated. This check does not verify billing or authorize remote execution.");

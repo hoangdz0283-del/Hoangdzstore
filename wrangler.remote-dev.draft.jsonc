@@ -17,19 +17,13 @@
       "migrations_dir": "workers/migrations"
     }
   ],
-  "services": [
-    {
-      "binding": "VNPAY_PRODUCTION_API",
-      "service": "hoangdz-store-api"
-    }
-  ],
   "vars": {
     "CORS_ORIGINS": "https://hoangdzstore-dev.pages.dev,https://c36bc618.hoangdzstore-dev.pages.dev",
     "ANALYTICS_MODE": "demo",
     "DEMO_CHECKOUT_MODE": "true",
     "CHECKOUT_WRITE_FREEZE": "false",
     "RESEARCH_CARD_3DS": "true",
-    "VNPAY_ENABLED": "false",
+    "VNPAY_ENABLED": "true",
     "VNPAY_RETURN_URL": "https://hoangdzstore-dev.pages.dev/",
     "VNPAY_IPN_URL": "https://hoangdz-store-api-dev.hoangdz0283.workers.dev/api/payments/vnpay/ipn"
   }

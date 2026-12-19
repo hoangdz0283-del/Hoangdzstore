@@ -39,7 +39,8 @@ export const APPROVED_DEV_MIGRATIONS = Object.freeze([
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const databaseIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function getRemoteDevConfigError(config, production) {
+export function getRemoteDevConfigError(config, production, phase = "normal") {
+  if (!["normal", "frozen"].includes(phase)) return "Unknown DEV phase.";
   const allowedConfigKeys = new Set([
     "$schema",
     "account_id",
@@ -93,7 +94,7 @@ export function getRemoteDevConfigError(config, production) {
   const expectedVars = {
     ANALYTICS_MODE: "demo",
     DEMO_CHECKOUT_MODE: "true",
-    CHECKOUT_WRITE_FREEZE: "false",
+    CHECKOUT_WRITE_FREEZE: phase === "frozen" ? "true" : "false",
     RESEARCH_CARD_3DS: "true",
     VNPAY_ENABLED: "true",
     VNPAY_RETURN_URL: "https://hoangdzstore-dev.pages.dev/",
@@ -251,8 +252,7 @@ export async function verifyBackupArtifact() {
   return absoluteBackupPath;
 }
 
-export async function verifyEncryptedBackupArtifact() {
-  const backupPath = process.env.HOANGDZ_DEV_D1_BACKUP_ARCHIVE;
+export async function verifyEncryptedBackupArtifact(backupPath = process.env.HOANGDZ_DEV_D1_BACKUP_ARCHIVE) {
   if (!backupPath) {
     throw new Error("Set HOANGDZ_DEV_D1_BACKUP_ARCHIVE to the verified encrypted D1 DEV archive.");
   }

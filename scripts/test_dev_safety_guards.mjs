@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { encryptDevBackup, checkArchive } from "./encrypt_d1_dev.mjs";
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
@@ -11,7 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import subprocess, { spawnSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import {
   APPROVED_DEV_MIGRATIONS,
   assertBackupOutsideRepository,
@@ -28,7 +30,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const scriptsDirectory = dirname(fileURLToPath(import.meta.url));
 const temporaryDirectory = mkdtempSync(join(tmpdir(), "hoangdz-remote-safety-tests-"));
 const environmentKeys = [
-  "HOANGDZ_CONFIRM_ZERO_COST",
+  "HOANGDZ_ENCRYPTED_D1_BACKUP",
   "HOANGDZ_APPLY_DEV_MIGRATIONS",
   "HOANGDZ_DEV_D1_BACKUP",
   "HOANGDZ_DEV_D1_BACKUP_ARCHIVE",
@@ -37,6 +39,22 @@ const environmentKeys = [
 const originalEnvironment = Object.fromEntries(
   environmentKeys.map(key => [key, process.env[key]])
 );
+
+// The parent can launch only sandboxed tests and local D1 restore checks.
+const originalSpawn = subprocess.spawnSync;
+const stubPath = join(scriptsDirectory, "test_block_remote.cjs");
+const localCli = join(projectRoot, "node_modules", "wrangler", "bin", "wrangler.js");
+subprocess.spawnSync = (command, args = [], options = {}) => {
+  const isolated = args[0] === "--require" && args[1] === stubPath;
+  const restore = args[0] === localCli && args[1] === "d1" && args[2] === "execute" &&
+    args[3] === "hoangdzstore-local" && args[4] === "--local" && args.includes("--persist-to") &&
+    !args.some(arg => /^--remote(?:=|$)/.test(arg));
+  if (command !== process.execPath || options.shell || (!isolated && !restore)) {
+    throw Error("Local suite blocked unauthorized subprocess");
+  }
+  return originalSpawn(command, args, options);
+};
+syncBuiltinESMExports();
 
 function readJsonc(path) {
   return JSON.parse(readFileSync(path, "utf8").replace(/^\s*\/\/.*$/gm, ""));
@@ -65,20 +83,27 @@ function writeManifest(backupPath, overrides = {}) {
   }), { flag: "w" });
 }
 
-function runBlockedScript(name, env, expectedMessage) {
+function guardedChild(args, env = {}) {
   const childEnvironment = { ...process.env };
   for (const key of environmentKeys) {
     if (Object.hasOwn(env, key) && env[key] !== undefined) childEnvironment[key] = env[key];
     else delete childEnvironment[key];
   }
-  const result = spawnSync(process.execPath, [
-    join(scriptsDirectory, name),
+  delete childEnvironment.HOANGDZ_CONFIRM_ZERO_COST;
+  if (env.HOANGDZ_CONFIRM_ZERO_COST === "1") childEnvironment.HOANGDZ_CONFIRM_ZERO_COST = "1";
+  return spawnSync(process.execPath, [
+    "--require", join(scriptsDirectory, "test_block_remote.cjs"), ...args,
   ], {
     cwd: projectRoot,
     env: childEnvironment,
     encoding: "utf8",
     timeout: 15_000,
   });
+}
+
+function runBlockedScript(name, env, expectedMessage) {
+  const result = guardedChild([join(scriptsDirectory, name)], env);
+  assert.notEqual(result.status, 86, "Remote attempt in " + name);
   const output = `${result.stdout || ""}\n${result.stderr || ""}`;
   assert.notEqual(result.status, 0, `${name} unexpectedly passed its guard`);
   assert.match(output, expectedMessage, `${name} did not report the expected guard`);
@@ -89,6 +114,20 @@ try {
   const productionConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.jsonc"), "utf8"));
   const pagesConfig = JSON.parse(readFileSync(join(projectRoot, "wrangler.pages-dev.jsonc"), "utf8"));
   assert.equal(getRemoteDevConfigError(remoteConfig, productionConfig), null);
+  const frozen = { ...remoteConfig, vars: { ...remoteConfig.vars, CHECKOUT_WRITE_FREEZE: "true" } };
+  assert.equal(getRemoteDevConfigError(frozen, productionConfig, "frozen"), null);
+  assert.ok(getRemoteDevConfigError(remoteConfig, productionConfig, "frozen"));
+  assert.ok(getRemoteDevConfigError(frozen, productionConfig));
+  assert.ok(getRemoteDevConfigError(frozen, productionConfig, "unknown"));
+  assert.throws(() => spawnSync(process.execPath, [localCli, "d1", "execute", "hoangdzstore-local",
+    "--local", "--persist-to", temporaryDirectory, "--remote"]), /blocked unauthorized subprocess/);
+  const stub = guardedChild(["--input-type=module", "-e",
+    'import { spawnSync } from "node:child_process"; spawnSync("nonexistent-wrangler-test-stub", ["d1", "list", "--remote"]);']);
+  assert.equal(stub.status, 86);
+  assert.match(stub.stderr, /LOCAL_ONLY_REMOTE_ATTEMPT/);
+  const probe = guardedChild([join(scriptsDirectory, "test_freeze_probe.mjs")], { HOANGDZ_CONFIRM_ZERO_COST: "1" });
+  assert.equal(probe.status, 0, probe.stderr);
+  console.log("PASS remote command stub and frozen/thawed Worker probe checks.");
   assert.equal(getRemoteDevConfigError({
     ...remoteConfig,
     vars: {
@@ -196,6 +235,18 @@ INSERT INTO order_items VALUES (1);
   writeManifest(backupPath);
   assert.equal(await verifyBackupArtifact(), resolve(backupPath));
   assert.equal(existsSync(`${backupPath}.verified.json`), true);
+  const password = randomBytes(24).toString("hex");
+  const archive = await encryptDevBackup(password);
+  const original = readFileSync(archive);
+  assert(!original.includes(Buffer.from("CREATE TABLE")));
+  const hash = createHash("sha256").update(validFixtureSql).digest("hex");
+  await assert.rejects(checkArchive(archive, password + "x", hash), /authenticate/);
+  await assert.rejects(checkArchive(archive, password, "invalid"), /hash mismatch/);
+  original[40] ^= 1;
+  writeFileSync(archive, original);
+  await assert.rejects(checkArchive(archive, password, hash), /authenticate/);
+  await assert.rejects(verifyEncryptedBackupArtifact(archive), /mismatched/);
+  console.log("PASS encrypted round trip, isolated restore, incorrect password, hash and ciphertext tampering.");
   writeFileSync(backupPath, " -- tampered after verification\n", { flag: "a" });
   await assert.rejects(verifyBackupArtifact(), /verification is missing/);
   console.log("PASS backup guard: rejects missing/invalid/tampered artifacts and independently restores valid synthetic SQL locally.");
@@ -235,6 +286,8 @@ INSERT INTO order_items VALUES (1);
   runBlockedScript("check_worker_deploy.mjs", {}, /Production deployment blocked/);
   console.log("PASS deploy guards: missing approvals or verified backup stop before Wrangler; production requires a separate explicit release flag.");
 } finally {
+  subprocess.spawnSync = originalSpawn;
+  syncBuiltinESMExports();
   setTestEnvironment(originalEnvironment);
   rmSync(temporaryDirectory, { recursive: true, force: true });
 }

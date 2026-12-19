@@ -1,3 +1,4 @@
+import { verifyDevFreeze } from "./dev_freeze.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -22,8 +23,11 @@ function run(args, label, env = process.env) {
 }
 
 requireZeroCostConfirmation("Worker DEV deployment");
+const mode = process.argv[2] ?? "normal";
+if (!["normal", "--freeze", "--thaw"].includes(mode) || process.argv.length > 3) throw new Error("Invalid deployment mode.");
 await verifyEncryptedBackupArtifact();
-run([join(projectRoot, "scripts", "check_remote_dev_config.mjs")], "DEV config preflight");
+run([join(projectRoot, "scripts", "check_remote_dev_config.mjs"), mode === "--freeze" ? "frozen" : "normal"], "DEV config preflight");
+if (mode === "--thaw") await verifyDevFreeze(true);
 run([
   wranglerCliPath,
   "deploy",
@@ -33,3 +37,5 @@ run([
   ...process.env,
   CLOUDFLARE_ACCOUNT_ID: DEV_BACKUP_TARGET.accountId,
 });
+
+await verifyDevFreeze(mode === "--freeze");

@@ -1809,6 +1809,18 @@ describe("Cloudflare Worker API", () => {
     }
   });
 
+  it("reports the effective checkout freeze only on the DEV host without caching", async () => {
+    const path = "/api/dev/checkout-freeze?nonce=probe";
+    for (const freeze of ["true", "false"]) {
+      const response = await worker.fetch(new Request(
+        "https://hoangdz-store-api-dev.hoangdz0283.workers.dev" + path
+      ), { ...env, CHECKOUT_WRITE_FREEZE: freeze });
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ freeze, nonce: "probe" });
+    }
+    expect((await request(path)).status).not.toBe(200);
+  });
+
   it("blocks checkout writes while the DEV maintenance freeze is active", async () => {
     const frozenEnv = { ...env, CHECKOUT_WRITE_FREEZE: "true" };
     const before = await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first<{ count: number }>();
@@ -2475,7 +2487,7 @@ describe("Cloudflare Worker API", () => {
 
   });
 
-  it("forwards VNPAY IPNs to the fixed Production endpoint without enabling DEV checkout", async () => {
+  it("handles IPNs locally even if a stale production binding is present", async () => {
     const parameters = {
       vnp_Amount: "12300",
       vnp_Command: "pay",
@@ -2489,15 +2501,7 @@ describe("Cloudflare Worker API", () => {
     };
     const signature = await createVnpaySignature(parameters, vnpayTestSecret);
     const query = new URLSearchParams({ ...parameters, vnp_SecureHash: signature }).toString();
-    const productionFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const forwardedRequest = input instanceof Request ? input : new Request(input, init);
-      expect(forwardedRequest.url).toBe(
-        `https://hoangdz-store-api.hoangdz0283.workers.dev/api/payments/vnpay/ipn?${query}`
-      );
-      expect(forwardedRequest.method).toBe("GET");
-      expect(forwardedRequest.redirect).toBe("manual");
-      return Response.json({ RspCode: "00", Message: "OK" });
-    });
+    const productionFetch = vi.fn();
     Object.assign(env, {
       VNPAY_ENABLED: "false",
       VNPAY_PRODUCTION_API: { fetch: productionFetch }
@@ -2509,8 +2513,11 @@ describe("Cloudflare Worker API", () => {
         channels: []
       });
       const response = await request(`/api/payments/vnpay/ipn?${query}`);
-      expect(await json(response)).toEqual({ RspCode: "00", Message: "OK" });
-      expect(productionFetch).toHaveBeenCalledTimes(1);
+      expect(await json(response)).toMatchObject({ RspCode: "99" });
+      Object.assign(env, { VNPAY_ENABLED: "true" });
+      const localResponse = await request(`/api/payments/vnpay/ipn?${query}`);
+      expect(await json(localResponse)).toMatchObject({ RspCode: "01" });
+      expect(productionFetch).not.toHaveBeenCalled();
     } finally {
       Object.assign(env, { VNPAY_ENABLED: "true", VNPAY_PRODUCTION_API: undefined });
     }
