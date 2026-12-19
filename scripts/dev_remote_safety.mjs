@@ -130,7 +130,7 @@ export function getRemoteDevConfigError(config, production, phase = "normal") {
     return "DEV CORS must use the exact DEV Pages origin and, optionally, one exact Pages deployment hostname.";
   }
 
-  if (!validRiskOrigin(vars.FRAUDGUARD_API_URL)) {
+  if (!Object.hasOwn(vars, "FRAUDGUARD_API_URL") || !validRiskOrigin(vars.FRAUDGUARD_API_URL)) {
     return "Set FRAUDGUARD_API_URL to a public HTTPS DEV hostname (no credentials, port, path, query or placeholder).";
   }
   const expectedVars = {

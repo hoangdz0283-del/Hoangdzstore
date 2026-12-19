@@ -129,6 +129,13 @@ try {
     fixture + "?x", fixture + "#frag", fixture + ":443"]) {
     assert.match(getRemoteDevConfigError(withUrl(url), productionConfig), /FRAUDGUARD_API_URL/);
   }
+  const missing = withUrl(fixture);
+  delete missing.vars.FRAUDGUARD_API_URL;
+  assert.match(getRemoteDevConfigError(missing, productionConfig), /FRAUDGUARD_API_URL/);
+  let queried = false;
+  assert.equal(await hasPublicRiskDns(devUrlPlaceholder, async () => { queried = true; }), false);
+  assert.equal(queried, false, "Placeholder must be rejected before DNS lookup");
+  assert.equal(getRemoteDevConfigError(withUrl(fixture + "/"), productionConfig), null);
   const extra = withUrl(fixture);
   extra.vars.EXTRA = "not allowed";
   assert.match(getRemoteDevConfigError(extra, productionConfig), /approved DEV-only/);
