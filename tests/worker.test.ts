@@ -1825,6 +1825,7 @@ describe("Cloudflare Worker API", () => {
     const frozenEnv = { ...env, CHECKOUT_WRITE_FREEZE: "true" };
     const before = await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first<{ count: number }>();
     const blockedRequests = [
+      new Request("https://hoangdz-store-api.test/api/payments/vnpay/return", { method: "POST" }),
       new Request("https://hoangdz-store-api.test/api/orders/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2477,9 +2478,13 @@ describe("Cloudflare Worker API", () => {
       body: JSON.stringify({ order_id: order.order_id })
     }, token));
     const parameters = readVnpayParameters(new URL(payment.payment_url).searchParams)!;
-    if (channel === "VNPAYQR") expect(parameters).not.toHaveProperty("vnp_BankCode");
-    else expect(parameters.vnp_BankCode).toBe(channel);
+    expect(parameters.vnp_BankCode).toBe(channel);
     expect(await verifyVnpaySignature(parameters, vnpayTestSecret)).toBe(true);
+    const { vnp_BankCode, ...withoutChannel } = parameters;
+    expect(await verifyVnpaySignature(withoutChannel, vnpayTestSecret)).toBe(false);
+    expect(await verifyVnpaySignature({
+      ...parameters, vnp_BankCode: vnp_BankCode === "VNBANK" ? "INTCARD" : "VNBANK"
+    }, vnpayTestSecret)).toBe(false);
   });
 
   it("advertises QR and both hosted card channels", async () => {
@@ -2594,6 +2599,52 @@ describe("Cloudflare Worker API", () => {
     expect(replayPayment.payment_url).toBe(payment.payment_url);
   });
 
+  it.each([true, false])("records signed VNPAY channel evidence without settling on Return (return first: %s)", async returnFirst => {
+    const token = await createAccessToken(1, secret);
+    const order = await json(await createOrder(token, "channel-evidence-order", 1, "VNPAYQR"));
+    const payment = await json(await request("/api/payments/vnpay/create", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "channel-evidence-pay" },
+      body: JSON.stringify({ order_id: order.order_id })
+    }, token));
+    const parameters = {
+      vnp_TmnCode: "TEST0001", vnp_TxnRef: payment.txn_ref,
+      vnp_Amount: String(order.total_amount * 100), vnp_OrderInfo: "Thanh toan don hang HOANGDZ",
+      vnp_TransactionNo: "123456789", vnp_ResponseCode: "00", vnp_TransactionStatus: "00",
+      vnp_CardType: returnFirst ? "QRCODE" : "VISA", vnp_BankCode: "NCB"
+    };
+    const signed = new URLSearchParams({ ...parameters, vnp_SecureHash: await createVnpaySignature(parameters, vnpayTestSecret) });
+    const record = (query = signed.toString(), orderId = order.order_id) => request("/api/payments/vnpay/return", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_id: orderId, query })
+    }).then(json);
+    const ipn = () => request("/api/payments/vnpay/ipn?" + signed.toString()).then(json);
+    const events = async () => (await env.DB.prepare(`SELECT callback_source, vnp_card_type, vnp_bank_code
+      FROM vnpay_payment_events ORDER BY callback_source`).all()).results;
+    const forged = new URLSearchParams(signed);
+    forged.set("vnp_BankCode", "OTHER");
+    expect((await record(forged.toString())).RspCode).toBe("97");
+    expect((await record(signed + "&vnp_CardType=ATM")).RspCode).toBe("97");
+    expect((await record(signed.toString(), order.order_id + 1)).RspCode).toBe("01");
+    expect(await events()).toEqual([]);
+    if (!returnFirst) expect((await ipn()).RspCode).toBe("00");
+    expect(await record()).toEqual({ recorded: true });
+    expect(await record()).toEqual({ recorded: true });
+    if (returnFirst) {
+      const before = await json(await request("/api/orders/" + order.order_id, {}, token));
+      expect(before.payment_status).toBe("unpaid");
+      expect(before.vnpay_transaction.status).toBe("PENDING");
+      expect((await ipn()).RspCode).toBe("00");
+    }
+    expect((await ipn()).RspCode).toBe("02");
+    expect(await events()).toEqual(["IPN", "RETURN"].map(callback_source => ({
+      callback_source, vnp_card_type: parameters.vnp_CardType, vnp_bank_code: "NCB"
+    })));
+    const after = await json(await request("/api/orders/" + order.order_id, {}, token));
+    expect(after.payment_status).toBe("paid");
+    expect(after.vnpay_channel).toBe("VNPAYQR");
+    expect(after).not.toHaveProperty("payment_events");
+  });
+
   it("rejects invalid VNPAY signatures and amounts, and processes duplicate IPNs idempotently", async () => {
     const token = await createAccessToken(1, secret);
     const orderResponse = await createOrder(token, "vnpay-ipn-order-001", 1, "vnpay");
@@ -2679,6 +2730,9 @@ describe("Cloudflare Worker API", () => {
     expect(adminOrder.payment_events).toEqual([
       expect.objectContaining({
         event_type: "PAYMENT_SUCCEEDED",
+        callback_source: "IPN",
+        vnp_card_type: null,
+        vnp_bank_code: null,
         response_code: "00",
         transaction_status: "00",
         created_at: expect.any(String)

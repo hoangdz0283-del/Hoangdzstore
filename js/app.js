@@ -2353,6 +2353,22 @@ async function handleVnpayReturn() {
         await openCheckoutRoute();
         return;
     }
+    // Preserve repeated keys for server-side rejection. Only the IPN can confirm payment.
+    if (params.has("vnp_SecureHash")) {
+        const query = new URLSearchParams();
+        for (const [key, value] of params) {
+            if (key.startsWith("vnp_")) query.append(key, value);
+        }
+        void fetch(apiUrl("/api/payments/vnpay/return"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({order_id: orderId, query: query.toString()}),
+            keepalive: true,
+            redirect: "error"
+        }).then(async response => {
+            if (!response.ok || !(await response.json()).recorded) console.warn("Không ghi nhận được dữ liệu VNPAY Return.");
+        }).catch(() => console.warn("Không kết nối được dịch vụ ghi nhận VNPAY Return."));
+    }
     if (!currentUser) {
         requestedCheckoutOrderId = orderId;
         await openCheckoutRoute();

@@ -752,7 +752,8 @@ async function orderResponse(
       vnpayTransaction.status === "FAILED" ||
       Boolean(vnpayTransaction.expires_at && Date.parse(vnpayTransaction.expires_at) <= Date.now()));
   const paymentEvents = includeUser && vnpayTransaction
-    ? (await env.DB.prepare(`SELECT event_type, response_code, transaction_status, created_at
+    ? (await env.DB.prepare(`SELECT event_type, response_code, transaction_status, created_at,
+          callback_source, vnp_card_type, vnp_bank_code
         FROM vnpay_payment_events
         WHERE transaction_id = (
           SELECT id FROM vnpay_transactions WHERE order_id = ?
@@ -762,6 +763,9 @@ async function orderResponse(
       .bind(order.id)
       .all<{
         event_type: string;
+        callback_source: string | null;
+        vnp_card_type: string | null;
+        vnp_bank_code: string | null;
         response_code: string;
         transaction_status: string;
         created_at: string;
@@ -2220,7 +2224,7 @@ async function createVnpayPayment(
     vnp_CreateDate: hanoiDate(createdAt),
     vnp_ExpireDate: hanoiDate(expiresAt),
     vnp_IpAddr: clientIp,
-    ...(channel && channel !== "VNPAYQR" ? { vnp_BankCode: channel } : {}),
+    ...(channel ? { vnp_BankCode: channel } : {}),
     vnp_ReturnUrl: returnUrl.toString()
   };
   return {
@@ -2230,11 +2234,17 @@ async function createVnpayPayment(
   };
 }
 
-async function handleVnpayIpn(request: Request, env: Env): Promise<Response> {
+function vnpayChannelCode(value?: string): string | null {
+  return value && /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(value) ? value : null;
+}
+
+async function handleVnpayCallback(request: Request, env: Env, browserReturn?: { orderId: number; query: string }): Promise<Response> {
   const credentials = getVnpayCredentials(env);
   if (!credentials) return vnpayIpnResponse("99", "VNPAY is not configured");
   if (request.url.length > 8192) return vnpayIpnResponse("97", "Invalid signature");
-  const parameters = readVnpayParameters(new URL(request.url).searchParams);
+  const parameters = readVnpayParameters(browserReturn
+    ? new URLSearchParams(browserReturn.query)
+    : new URL(request.url).searchParams);
   if (!parameters || !(await verifyVnpaySignature(parameters, credentials.hashSecret)) ||
       parameters.vnp_TmnCode !== credentials.tmnCode) {
     return vnpayIpnResponse("97", "Invalid signature");
@@ -2260,6 +2270,20 @@ async function handleVnpayIpn(request: Request, env: Env): Promise<Response> {
   const result = classifyVnpayResult(responseCode, transactionStatus);
   if (!/^\d{1,15}$/.test(transactionNo)) {
     return vnpayIpnResponse("03", "Invalid transaction data");
+  }
+  const cardType = vnpayChannelCode(parameters.vnp_CardType);
+  const bankCode = vnpayChannelCode(parameters.vnp_BankCode);
+  if (browserReturn) {
+    if (transaction.order_id !== browserReturn.orderId) return vnpayIpnResponse("01", "Order not found");
+    // Return records an observation only. Its fingerprint must never consume the IPN.
+    const fingerprint = await hmacHex("return:" + parameters.vnp_SecureHash.toLowerCase(), env.SECRET_KEY);
+    await env.DB.prepare(`INSERT INTO vnpay_payment_events (
+      transaction_id, event_fingerprint, event_type, response_code, transaction_status,
+      created_at, callback_source, vnp_card_type, vnp_bank_code
+    ) VALUES (?, ?, 'UNKNOWN', ?, ?, ?, 'RETURN', ?, ?)
+    ON CONFLICT(event_fingerprint) DO NOTHING`)
+      .bind(transaction.id, fingerprint, responseCode, transactionStatus, new Date().toISOString(), cardType, bankCode).run();
+    return json({ recorded: true });
   }
   if ((transaction.status === "PAID" || transaction.status === "REVIEW") ||
       (transaction.status === "FAILED" && !result.captured)) {
@@ -2368,9 +2392,10 @@ async function handleVnpayIpn(request: Request, env: Env): Promise<Response> {
           paid
         ),
       env.DB.prepare(`INSERT INTO vnpay_payment_events (
-        transaction_id, event_fingerprint, event_type, response_code, transaction_status, created_at
+        transaction_id, event_fingerprint, event_type, response_code, transaction_status, created_at,
+        callback_source, vnp_card_type, vnp_bank_code
       )
-      SELECT ?, ?, payment_state, ?, ?, ?
+      SELECT ?, ?, payment_state, ?, ?, ?, 'IPN', ?, ?
       FROM vnpay_transactions WHERE id = ? AND changes() = 1`)
         .bind(
           transaction.id,
@@ -2378,6 +2403,8 @@ async function handleVnpayIpn(request: Request, env: Env): Promise<Response> {
           responseCode,
           transactionStatus,
           now,
+          cardType,
+          bankCode,
           transaction.id
         ),
       env.DB.prepare(`UPDATE orders SET payment_status = 'paid'
@@ -3132,7 +3159,17 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/api/payments/vnpay/ipn" && method === "GET") {
-    return handleVnpayIpn(request, env);
+    return handleVnpayCallback(request, env);
+  }
+
+  if (path === "/api/payments/vnpay/return" && method === "POST") {
+    await checkRateLimit(request, env, "vnpay:return", null, [60, 60], "Vui lòng thử lại sau.");
+    const body = await readJson(request, 12288);
+    const orderId = Number(body.order_id);
+    if (!Number.isSafeInteger(orderId) || orderId < 1 || typeof body.query !== "string" || body.query.length > 8192) {
+      fail(400, "Dữ liệu trả về không hợp lệ.");
+    }
+    return handleVnpayCallback(request, env, { orderId, query: body.query });
   }
 
   if (path === "/api/payments/vnpay/create" && method === "POST") {
@@ -4037,6 +4074,7 @@ function isCheckoutWriteRequest(request: Request): boolean {
   if (method === "POST" && (
     path === "/api/payments/card/webhook" ||
     path === "/api/payments/vnpay/create" ||
+    path === "/api/payments/vnpay/return" ||
     /^\/api\/payments\/card\/(prepare|confirm|finish|check|research|research-start)$/.test(path) ||
     path === "/api/orders" ||
     /^\/api\/admin\/fraud-assessments\/\d+\/(reassess|review)$/.test(path)

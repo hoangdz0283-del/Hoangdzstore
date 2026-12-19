@@ -164,7 +164,9 @@
         ).join("") || "<li>Chưa có cập nhật trạng thái.</li>";
         const payment = order.vnpay_transaction;
         const paymentEvents = (order.payment_events || []).map(item =>
-            `<li>${escapeHtml(item.created_at)} · ${escapeHtml(item.event_type)} · mã ${escapeHtml(item.response_code)}</li>`
+            `<li>${escapeHtml(item.created_at)} · ${item.callback_source === "RETURN" ? "Return (chỉ ghi nhận)" :
+                (item.callback_source === "IPN" ? "IPN · " : "") + escapeHtml(item.event_type)} · mã ${escapeHtml(item.response_code)}${item.callback_source
+                ? ` · Loại: ${escapeHtml(item.vnp_card_type || "—")} · Ngân hàng: ${escapeHtml(item.vnp_bank_code || "—")}` : ""}</li>`
         ).join("") || "<li>Chưa có sự kiện thanh toán.</li>";
         document.getElementById("admin-order-detail").innerHTML = `
             <h3>Đơn hàng #${escapeHtml(order.id)}</h3>

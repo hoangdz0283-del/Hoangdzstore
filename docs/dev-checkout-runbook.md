@@ -173,7 +173,7 @@ Save-DevArchive
 Show-DevLedger
 ~~~
 
-Đối chiếu SELECT với workers/migrations. Nếu thiếu bảng ledger, có khoảng trống, thiếu 0001–0006, hoặc thiếu ngoài phần cuối liên tiếp 0007–0018, dừng. Không tự import SQL hoặc áp dụng migration trực tiếp. Kiểm tra riêng ảnh hưởng 0018 đến các challenge cũ. Khi đã xác nhận điều kiện mục 2, đặt secret cần thiết trong cửa sổ bảo trì.
+Đối chiếu SELECT với workers/migrations. Nếu thiếu bảng ledger, có khoảng trống, thiếu 0001–0006, hoặc thiếu ngoài phần cuối liên tiếp 0007–0019, dừng. Không tự import SQL hoặc áp dụng migration trực tiếp. Kiểm tra riêng ảnh hưởng 0018 đến các challenge cũ. Khi đã xác nhận điều kiện mục 2, đặt secret cần thiết trong cửa sổ bảo trì.
 
 ~~~powershell
 Set-DevSecrets
@@ -181,7 +181,7 @@ Set-DevSecrets
 
 ## 4. Chỉ khi còn migration
 
-Nếu đã đến 0018 và không còn pending, bỏ qua toàn bộ mục 4. Nếu cần migration, ngừng nhận lưu lượng thử nghiệm, chờ giao dịch và webhook đang chạy kết thúc. Freeze chỉ khóa các thao tác Checkout được Worker nhận diện. Nó không khóa mọi ghi D1. Không đăng ký tài khoản hoặc ghi dữ liệu trong thời gian này.
+Nếu đã đến 0019 và không còn pending, bỏ qua toàn bộ mục 4. Nếu cần migration, ngừng nhận lưu lượng thử nghiệm, chờ giao dịch và webhook đang chạy kết thúc. Freeze chỉ khóa các thao tác Checkout được Worker nhận diện. Nó không khóa mọi ghi D1. Không đăng ký tài khoản hoặc ghi dữ liệu trong thời gian này.
 
 Chế độ --freeze triển khai mã Worker hiện tại cùng cấu hình khóa. Bảo đảm không có traffic phụ thuộc schema mới trước khi chạy. Nếu deploy hoặc probe thất bại, kiểm tra trạng thái thực tế trước khi tiếp tục. Không tự động mở khóa khi có lỗi.
 
@@ -210,9 +210,11 @@ try {
 Show-DevLedger
 & $wr d1 execute $db --remote --config $cfg --command 'PRAGMA table_info(orders);'
 Assert-DevExit
+& $wr d1 execute $db --remote --config $cfg --command 'PRAGMA table_info(vnpay_payment_events);'
+Assert-DevExit
 ~~~
 
-Xác nhận ledger đủ đến 0018, có shipping_details và billing_address, kiểm tra đơn cũ. Chỉ sau đó mở khóa. Nếu cần phục hồi, giữ trạng thái bảo trì và đối soát bản backup trước, không restore đè dữ liệu mới.
+Xác nhận ledger đủ đến 0019. Kiểm tra đơn cũ, shipping_details, billing_address và ba cột nullable vnp_card_type, vnp_bank_code, callback_source trong vnpay_payment_events. Chỉ sau đó mở khóa. Nếu cần phục hồi, giữ trạng thái bảo trì và đối soát bản backup trước, không restore đè dữ liệu mới.
 
 ~~~powershell
 if ([IO.File]::ReadAllText($cfg) -cne $frozen) { throw 'Config DEV đã đổi' }
