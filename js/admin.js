@@ -91,7 +91,7 @@
             const reasons = item.reasons_json ? JSON.parse(item.reasons_json) : [];
             const actions = [
                 `<button type="button" data-fraud-order="${Number(item.order_id)}">Chi tiết</button>`,
-                item.review_status === "pending" && item.adaptive_decision === "REVIEW"
+                !item.enforcement_action && item.review_status === "pending" && item.adaptive_decision === "REVIEW"
                     ? `<button type="button" data-fraud-review="approved" data-order-id="${Number(item.order_id)}">Phê duyệt</button>
                        <button type="button" data-fraud-review="rejected" data-order-id="${Number(item.order_id)}">Từ chối</button>`
                     : ""
@@ -102,7 +102,7 @@
                 <td>${Number.isFinite(Number(item.gnn_probability)) ? `${(Number(item.gnn_probability) * 100).toFixed(2)}%` : "—"}</td>
                 <td>${escapeHtml(item.risk_score)}</td>
                 <td>${escapeHtml(item.risk_level)}</td>
-                <td>${escapeHtml(item.adaptive_decision)}<br><small>${escapeHtml(item.review_status || "—")}</small></td>
+                <td>${escapeHtml(item.adaptive_decision)}<br><small>${item.enforcement_action === "reconcile" ? "Cần đối soát VNPAY · Chặn giao hàng" : item.enforcement_action === "monitor_only" ? "Theo dõi · Chỉ giao khi IPN xác nhận QR" : escapeHtml(item.review_status || "—")}</small></td>
                 <td>${escapeHtml(item.gnn_status)}${item.gnn_model_version ? `<br><small>${escapeHtml(item.gnn_model_version)}</small>` : ""}</td>
                 <td>${escapeHtml(reasons.join(", ") || "—")}</td>
                 <td>${actions}</td>

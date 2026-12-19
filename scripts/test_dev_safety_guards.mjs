@@ -228,7 +228,7 @@ try {
   assert.equal(isApprovedDevMigrationBatch([...APPROVED_DEV_MIGRATIONS, APPROVED_DEV_MIGRATIONS[11]]), false);
   const migrationFiles = readdirSync(join(projectRoot, "workers", "migrations"))
     .filter(name => /^\d{4}_.*\.sql$/.test(name) &&
-      Number(name.slice(0, 4)) >= 7 && Number(name.slice(0, 4)) <= 19)
+      (Number(name.slice(0, 4)) >= 7 && Number(name.slice(0, 4)) <= 19) || name === "0020_qr_enforcement.sql")
     .sort();
   assert.deepEqual(migrationFiles, [...APPROVED_DEV_MIGRATIONS]);
   assert.throws(() => assertBackupOutsideRepository(join(projectRoot, "README.md")), /outside the repository/);

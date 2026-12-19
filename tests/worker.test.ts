@@ -103,9 +103,11 @@ async function sendVnpayIpn(
   responseCode: string,
   transactionStatus: string,
   amount = transaction.amount * 100,
-  transactionNo = "123456789"
+  transactionNo = "123456789",
+  cardType?: string
 ): Promise<Response> {
   const parameters = {
+    ...(cardType ? { vnp_CardType: cardType } : {}),
     vnp_Amount: String(amount),
     vnp_Command: "pay",
     vnp_OrderInfo: "Thanh toan don hang HOANGDZ",
@@ -2535,10 +2537,69 @@ describe("Cloudflare Worker API", () => {
     }
   });
 
-  it("does not create a VNPAY QR payment while FraudGuard has sent checkout to review", async () => {
+  it.each(["QRCODE", "ATM", "VISA", undefined])("checks signed QR IPN evidence before fulfillment (%s)", async cardType => {
+    const qr = cardType === "QRCODE";
+    const decision = qr ? "CHALLENGE" : "REVIEW";
+    mockFraudDecision(decision, qr ? "challenge" : "manual_review", qr ? 29 : 72, qr ? "medium" : "high");
+    const token = await createAccessToken(1, secret);
+    const order = await json(await createOrder(token, "qr-monitor-order-001", 1, "VNPAYQR"));
+    expect(order).toMatchObject({checkout_review_status:"not_required", checkout_authentication_status:"none"});
+    const payment = await request("/api/payments/vnpay/create", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "qr-monitor-payment-001" },
+      body: JSON.stringify({order_id: order.order_id})
+    }, token);
+    expect(payment.ok).toBe(true);
+    const tx = await env.DB.prepare("SELECT txn_ref, amount FROM vnpay_transactions WHERE order_id=?")
+      .bind(order.order_id).first<{txn_ref:string;amount:number}>();
+    await env.DB.prepare("UPDATE users SET role='admin' WHERE id=1").run();
+    const confirm = () => request(`/api/orders/admin/${order.order_id}/status`, {
+      method:"PATCH", headers: {"Content-Type":"application/json"}, body: JSON.stringify({status:"confirmed"})
+    }, token);
+    expect((await confirm()).status).toBe(409);
+    expect((await json(await sendVnpayIpn(tx!, "00", "00", undefined, undefined, cardType))).RspCode).toBe("00");
+    expect(await env.DB.prepare("SELECT adaptive_decision,risk_score,review_status,enforcement_action FROM fraud_assessments WHERE order_id=?")
+      .bind(order.order_id).first()).toEqual({
+        adaptive_decision: decision, risk_score: qr ? 29 : 72, review_status: qr ? "not_required" : "pending",
+        enforcement_action: qr ? "monitor_only" : "reconcile"
+      });
+    expect((await confirm()).status).toBe(qr ? 200 : 409);
+  });
+
+  it("keeps QR proof mandatory after a retry gets ALLOW", async () => {
     mockFraudDecision("REVIEW", "manual_review", 72, "high");
     const token = await createAccessToken(1, secret);
-    const order = await json(await createOrder(token, "vnpay-review-blocks-payment-01", 1, "vnpay"));
+    const order = await json(await createOrder(token, "qr-retry-order-001", 1, "VNPAYQR"));
+    const pay = (key: string) => request("/api/payments/vnpay/create", {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({order_id: order.order_id})
+    }, token);
+    expect((await pay("qr-retry-payment-001")).ok).toBe(true);
+    await env.DB.prepare("UPDATE vnpay_transactions SET expires_at='2000-01-01' WHERE order_id=?").bind(order.order_id).run();
+    mockFraudDecision("ALLOW");
+    expect((await pay("qr-retry-payment-002")).ok).toBe(true);
+    expect(await env.DB.prepare("SELECT old_decision,risk_score FROM checkout_policy_history WHERE order_id=?")
+      .bind(order.order_id).first()).toEqual({old_decision:"REVIEW", risk_score:72});
+    const tx = await env.DB.prepare("SELECT txn_ref,amount FROM vnpay_transactions WHERE order_id=? AND status='PENDING'")
+      .bind(order.order_id).first<{txn_ref:string;amount:number}>();
+    expect((await json(await sendVnpayIpn(tx!, "00","00",undefined,undefined,"ATM"))).RspCode).toBe("00");
+    expect(await env.DB.prepare("SELECT enforcement_action FROM fraud_assessments WHERE order_id=?")
+      .bind(order.order_id).first()).toEqual({enforcement_action:"reconcile"});
+  });
+
+  it("fails closed for QR without complete GraphSAGE inference", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({gnn:{status:"unavailable"},risk:{},adaptive_decision:"ALLOW"}));
+    expect((await createOrder(await createAccessToken(1, secret), "qr-incomplete-graph-001", 1, "VNPAYQR")).status).toBe(503);
+  });
+
+  it.each(["DENY","REVIEW"] as const)("blocks QR for critical %s", async decision => {
+    mockFraudDecision(decision, decision === "DENY" ? "deny" : "manual_review", 95, "critical");
+    expect((await createOrder(await createAccessToken(1, secret), "qr-critical-order-001", 1, "VNPAYQR")).status).toBe(403);
+  });
+
+  it.each(["vnpay","VNBANK","INTCARD"])("keeps %s blocked during manual review", async channel => {
+    mockFraudDecision("REVIEW", "manual_review", 72, "high");
+    const token = await createAccessToken(1, secret);
+    const order = await json(await createOrder(token, "vnpay-review-blocks-payment-01", 1, channel));
     const response = await request("/api/payments/vnpay/create", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": "vnpay-review-blocks-payment-01" },

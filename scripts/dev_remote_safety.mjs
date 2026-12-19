@@ -37,6 +37,7 @@ export const APPROVED_DEV_MIGRATIONS = Object.freeze([
   "0017_order_shipping_details.sql",
   "0018_checkout_auth_policy.sql",
   "0019_vnpay_callback_channel.sql",
+  "0020_qr_enforcement.sql",
 ]);
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
