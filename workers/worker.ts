@@ -685,6 +685,12 @@ function trackingTimestamps(order: OrderRow): Record<DemoTrackingStatus, string 
 
 type CheckoutGate = "ready" | "challenge" | "review" | "denied";
 
+const devWorkerOrigin = "https://hoangdz-store-api-dev.hoangdz0283.workers.dev";
+
+function isDevCod(request: Request, method: string): boolean {
+  return method === "cod" && new URL(request.url).origin === devWorkerOrigin;
+}
+
 async function checkoutGate(env: Env, orderId: number): Promise<{
   gate: CheckoutGate;
   authenticationStatus: string;
@@ -693,11 +699,12 @@ async function checkoutGate(env: Env, orderId: number): Promise<{
 }> {
   const assessment = await env.DB.prepare(`SELECT adaptive_decision, authentication_status,
       authentication_method, review_status, enforcement_action, risk_level, gnn_status,
-      (SELECT checkout_fingerprint FROM orders WHERE id=fraud_assessments.order_id) AS fingerprint
-    FROM fraud_assessments WHERE order_id = ?`)
+      o.checkout_fingerprint AS fingerprint, o.payment_method
+    FROM fraud_assessments f JOIN orders o ON o.id=f.order_id WHERE f.order_id = ?`)
     .bind(orderId).first<{
       enforcement_action: string | null;
       fingerprint: string | null;
+      payment_method: string;
       risk_level: string;
       gnn_status: string;
       adaptive_decision: string;
@@ -716,7 +723,8 @@ async function checkoutGate(env: Env, orderId: number): Promise<{
   if (assessment.adaptive_decision === "DENY" || assessment.review_status === "rejected") {
     return { gate: "denied", ...state };
   }
-  if (assessment.fingerprint?.startsWith("VNPAYQR:")) {
+  if (assessment.fingerprint?.startsWith("VNPAYQR:") ||
+      (assessment.payment_method === "cod" && assessment.enforcement_action === "monitor_only")) {
     if (assessment.risk_level === "critical" || assessment.gnn_status !== "complete")
       return { gate: "denied", ...state };
     if (assessment.enforcement_action === "reconcile") return { gate: "review", ...state };
@@ -1130,7 +1138,7 @@ async function evaluateAdaptiveRisk(
   gnnProbability: number;
   gnnModelVersion: string;
   gnnStatus: string;
-  monitorQr: boolean;
+  monitorOnly: boolean;
   riskScore: number;
   riskLevel: "low" | "medium" | "high" | "critical";
   adaptiveDecision: "ALLOW" | "CHALLENGE" | "REVIEW" | "DENY";
@@ -1312,18 +1320,19 @@ async function evaluateAdaptiveRisk(
   ) {
     fail(503, "Dịch vụ đánh giá giao dịch trả về kết quả không hợp lệ.");
   }
-  const monitorQr = paymentMethod === "VNPAYQR" && riskLevel !== "critical" &&
+  const monitorOnly = (paymentMethod === "VNPAYQR" || isDevCod(request, paymentMethod)) &&
+    riskLevel !== "critical" &&
     (decision === "CHALLENGE" || decision === "REVIEW");
-  const needsReview = !monitorQr && decision === "CHALLENGE" && !(paymentMethod === "stripe_card" && researchCardMode(request, env));
+  const needsReview = !monitorOnly && decision === "CHALLENGE" && !(paymentMethod === "stripe_card" && researchCardMode(request, env));
   return {
     gnnProbability: probability,
     gnnModelVersion: modelVersion,
     gnnStatus: "complete",
-    monitorQr,
+    monitorOnly,
     riskScore,
     riskLevel: riskLevel as "low" | "medium" | "high" | "critical",
     adaptiveDecision: needsReview ? "REVIEW" : decision as "ALLOW" | "CHALLENGE" | "REVIEW" | "DENY",
-    authenticationStatus: monitorQr ? "none" : needsReview ? "manual_review" : decision === "CHALLENGE" ? "research_3ds" : String(result.authentication_status),
+    authenticationStatus: monitorOnly ? "none" : needsReview ? "manual_review" : decision === "CHALLENGE" ? "research_3ds" : String(result.authentication_status),
     reasons: [...(Array.isArray(risk.reasons) ? risk.reasons.map(String).slice(0,20) : []), ...(needsReview ? ["challenge_requires_review"] : [])],
     features,
     entities,
@@ -1344,8 +1353,8 @@ function fraudAssessmentStatement(
   createdAt: string,
   priorQrCheckout?: string
 ): D1PreparedStatement {
-  const authenticationStatus = !assessment.monitorQr && assessment.adaptiveDecision === "CHALLENGE" ? "required" : "none";
-  const reviewStatus = !assessment.monitorQr && assessment.adaptiveDecision === "REVIEW" ? "pending" : "not_required";
+  const authenticationStatus = !assessment.monitorOnly && assessment.adaptiveDecision === "CHALLENGE" ? "required" : "none";
+  const reviewStatus = !assessment.monitorOnly && assessment.adaptiveDecision === "REVIEW" ? "pending" : "not_required";
   return env.DB.prepare(`INSERT OR REPLACE INTO fraud_assessments (
       order_id, checkout_id, gnn_probability, gnn_model_version, gnn_status,
       risk_score, risk_level, adaptive_decision, authentication_status, reasons_json, created_at,
@@ -1376,7 +1385,7 @@ function fraudAssessmentStatement(
       assessment.graphNeighbors,
       assessment.authenticationStatus,
       reviewStatus,
-      assessment.monitorQr ? "monitor_only" : null,
+      assessment.monitorOnly ? "monitor_only" : null,
       orderIdOrKey,
       ...(priorQrCheckout ? [priorQrCheckout] : [])
     );
@@ -1386,6 +1395,7 @@ const pendingBasketQuery = `SELECT o.id FROM orders o
     JOIN fraud_assessments f ON f.order_id = o.id
     WHERE o.user_id = ? AND o.status = 'pending' AND o.payment_status = 'unpaid'
       AND (f.review_status IN ('pending','rejected') OR f.adaptive_decision = 'DENY'
+        OR (o.payment_method = 'cod' AND f.enforcement_action = 'monitor_only')
         OR (f.adaptive_decision = 'CHALLENGE' AND f.authentication_status <> 'verified')
         OR o.payment_method = 'bank_transfer' OR o.payment_provider = 'vnpay_sandbox' OR o.checkout_fingerprint LIKE 'stripe_card:%')
       AND NOT EXISTS (SELECT 1 FROM stripe_card_orders s WHERE s.order_id=o.id AND s.research_completed_at IS NOT NULL)
@@ -1691,7 +1701,8 @@ async function createOrder(
     await hmacHex(`checkout:${checkoutKey}`, env.SECRET_KEY),
     normalizedItems.map(item => item.product_id)
   );
-  if (fraudAssessment.adaptiveDecision === "DENY" || (channel === "VNPAYQR" && fraudAssessment.riskLevel === "critical")) {
+  const blockCritical = channel === "VNPAYQR" || isDevCod(request, requestedPaymentMethod);
+  if (fraudAssessment.adaptiveDecision === "DENY" || (blockCritical && fraudAssessment.riskLevel === "critical")) {
     await env.DB.prepare(`INSERT OR REPLACE INTO fraud_denials (
         checkout_id, user_id, gnn_probability, gnn_model_version, gnn_status,
         risk_score, risk_level, adaptive_decision, reasons_json, features_json, entities_json,
@@ -1705,7 +1716,7 @@ async function createOrder(
         fraudAssessment.gnnStatus,
         fraudAssessment.riskScore,
         fraudAssessment.riskLevel,
-        JSON.stringify(channel === "VNPAYQR" ? [...fraudAssessment.reasons, "original_decision:" + fraudAssessment.adaptiveDecision] : fraudAssessment.reasons),
+        JSON.stringify(blockCritical ? [...fraudAssessment.reasons, "original_decision:" + fraudAssessment.adaptiveDecision] : fraudAssessment.reasons),
         JSON.stringify(fraudAssessment.features),
         JSON.stringify(fraudAssessment.entities),
         JSON.stringify(fraudAssessment.riskFactors),
@@ -1848,8 +1859,8 @@ async function createOrder(
   const created = await env.DB.prepare("SELECT id FROM orders WHERE checkout_key = ?")
     .bind(checkoutKey).first<{ id: number }>();
   if (!created) fail(500, "Không thể xác nhận đơn hàng vừa tạo.");
-  const authenticationStatus = !fraudAssessment.monitorQr && fraudAssessment.adaptiveDecision === "CHALLENGE" ? "required" : "none";
-  const reviewStatus = !fraudAssessment.monitorQr && fraudAssessment.adaptiveDecision === "REVIEW" ? "pending" : "not_required";
+  const authenticationStatus = !fraudAssessment.monitorOnly && fraudAssessment.adaptiveDecision === "CHALLENGE" ? "required" : "none";
+  const reviewStatus = !fraudAssessment.monitorOnly && fraudAssessment.adaptiveDecision === "REVIEW" ? "pending" : "not_required";
   return {
     message: "Tạo đơn hàng thành công",
     order_id: created.id,
@@ -2166,7 +2177,7 @@ async function createVnpayPayment(
           if (!prior) fail(409, "Thiếu đánh giá trước của đơn QR.");
           // An ALLOW on retry must not release an earlier QR-only fulfillment restriction.
           if (savedRetryAssessment.enforcement_action === "monitor_only" && assessment.adaptiveDecision === "ALLOW")
-            assessment.monitorQr = true;
+            assessment.monitorOnly = true;
           const [, saved] = await env.DB.batch([
             env.DB.prepare(`INSERT INTO checkout_policy_history
               (order_id,checkout_id,old_decision,old_method,old_status,old_review,reasons_json,risk_score,new_decision)
@@ -2205,10 +2216,10 @@ async function createVnpayPayment(
             ).run();
           fail(403, "Giao dịch không thể tiếp tục theo chính sách bảo mật.");
         }
-        if (!assessment.monitorQr && assessment.adaptiveDecision === "CHALLENGE") {
+        if (!assessment.monitorOnly && assessment.adaptiveDecision === "CHALLENGE") {
           fail(409, "Vui lòng hoàn tất xác thực bổ sung trước khi thanh toán.");
         }
-        if (!assessment.monitorQr && assessment.adaptiveDecision === "REVIEW") {
+        if (!assessment.monitorOnly && assessment.adaptiveDecision === "REVIEW") {
           fail(409, "Đơn hàng đang chờ Admin kiểm duyệt.");
         }
       }
@@ -3816,7 +3827,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
         assessment.reasons_json, assessment.risk_factors_json, assessment.gnn_factors_json,
         assessment.features_json, assessment.entities_json, assessment.inference_ms,
         assessment.graph_neighbors, assessment.created_at,
-        orders.status AS order_status, orders.payment_status,
+        orders.status AS order_status, orders.payment_status, orders.payment_method,
         users.full_name AS customer_name, users.email AS customer_email
       FROM fraud_assessments AS assessment
       JOIN orders ON orders.id = assessment.order_id
@@ -4155,7 +4166,7 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     }
     const probe = new URL(request.url);
-    if (request.method === "GET" && probe.origin === "https://hoangdz-store-api-dev.hoangdz0283.workers.dev" &&
+    if (request.method === "GET" && probe.origin === devWorkerOrigin &&
         probe.pathname === "/api/dev/checkout-freeze") {
       return Response.json({ freeze: env.CHECKOUT_WRITE_FREEZE, nonce: probe.searchParams.get("nonce") },
         { headers: { "Cache-Control": "no-store" } });

@@ -89,6 +89,12 @@
         const body = document.getElementById("admin-fraud-body");
         const orderRows = (result.items || []).map(item => {
             const reasons = item.reasons_json ? JSON.parse(item.reasons_json) : [];
+            const exemptCod = item.payment_method === "cod" && item.enforcement_action === "monitor_only";
+            const factors = exemptCod ? JSON.parse(item.risk_factors_json || "[]") : [];
+            const policy = exemptCod ? "COD · miễn duyệt theo chính sách"
+                : item.enforcement_action === "reconcile" ? "Cần đối soát VNPAY · Chặn giao hàng"
+                : item.enforcement_action === "monitor_only" ? "Theo dõi · Chỉ giao khi IPN xác nhận QR"
+                : item.review_status || "—";
             const actions = [
                 `<button type="button" data-fraud-order="${Number(item.order_id)}">Chi tiết</button>`,
                 !item.enforcement_action && item.review_status === "pending" && item.adaptive_decision === "REVIEW"
@@ -102,9 +108,10 @@
                 <td>${Number.isFinite(Number(item.gnn_probability)) ? `${(Number(item.gnn_probability) * 100).toFixed(2)}%` : "—"}</td>
                 <td>${escapeHtml(item.risk_score)}</td>
                 <td>${escapeHtml(item.risk_level)}</td>
-                <td>${escapeHtml(item.adaptive_decision)}<br><small>${item.enforcement_action === "reconcile" ? "Cần đối soát VNPAY · Chặn giao hàng" : item.enforcement_action === "monitor_only" ? "Theo dõi · Chỉ giao khi IPN xác nhận QR" : escapeHtml(item.review_status || "—")}</small></td>
+                <td>${escapeHtml(item.adaptive_decision)}<br><small>${escapeHtml(policy)}</small></td>
                 <td>${escapeHtml(item.gnn_status)}${item.gnn_model_version ? `<br><small>${escapeHtml(item.gnn_model_version)}</small>` : ""}</td>
-                <td>${escapeHtml(reasons.join(", ") || "—")}</td>
+                <td>${escapeHtml(reasons.join(", ") || "—")}${factors.map(factor =>
+                    `<br><small>${escapeHtml(factor.code)}: ${escapeHtml(factor.points)} điểm</small>`).join("")}</td>
                 <td>${actions}</td>
             </tr>`;
         });
