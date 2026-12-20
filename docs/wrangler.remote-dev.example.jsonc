@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Isolated DEV config; remote scripts require explicit cost confirmation and a verified D1 backup.
-  "account_id": "090a4b255a234c5553fc945c6ad236ff",
+  "account_id": "DEV_ACCOUNT_ID",
   "name": "hoangdz-store-api-dev",
   "main": "workers/worker.ts",
   "compatibility_date": "2026-06-01",
@@ -13,13 +13,13 @@
     {
       "binding": "DB",
       "database_name": "hoangdzstore-db-dev",
-      "database_id": "e448644f-23cf-4a2e-bd4a-38e73b1a5598",
+      "database_id": "DEV_DATABASE_ID",
       "migrations_dir": "workers/migrations"
     }
   ],
   "vars": {
     "CORS_ORIGINS": "https://hoangdzstore-dev.pages.dev,https://c36bc618.hoangdzstore-dev.pages.dev",
-    "FRAUDGUARD_API_URL": "https://populations-generic-lists-mailing.trycloudflare.com",
+    "FRAUDGUARD_API_URL": "https://replace-with-your-dev-tunnel.invalid",
     "ANALYTICS_MODE": "demo",
     "DEMO_CHECKOUT_MODE": "true",
     "CHECKOUT_WRITE_FREEZE": "false",

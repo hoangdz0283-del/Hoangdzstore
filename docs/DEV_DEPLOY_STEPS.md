@@ -2,6 +2,14 @@
 
 Chỉ dành cho người vận hành ở giai đoạn 2. Chạy từng khối, dừng ngay khi có lỗi. Không dùng cấu hình production. Giữ cửa sổ C xuyên suốt để các biến đường dẫn còn hiệu lực. Các lệnh bên dưới có thao tác remote và ghi dữ liệu DEV.
 
+## Cấu hình DEV trên máy mới
+
+Git bỏ qua `wrangler.remote-dev.draft.jsonc` và ảnh trong `artifacts/`. Tại thư mục gốc, tạo file DEV một lần trước khi chạy kiểm tra DEV. Lệnh dừng nếu file đã có. Mẫu dùng URL giữ chỗ để preflight chặn triển khai cho đến khi bạn điền URL HTTPS của FraudGuard DEV.
+
+~~~powershell
+node --input-type=module -e "import fs from 'node:fs'; import {DEV_BACKUP_TARGET as t} from './scripts/dev_remote_safety.mjs'; const template=fs.readFileSync('docs/wrangler.remote-dev.example.jsonc','utf8'); fs.writeFileSync('wrangler.remote-dev.draft.jsonc',template.replace('DEV_ACCOUNT_ID',t.accountId).replace('DEV_DATABASE_ID',t.databaseId),{flag:'wx'});"
+~~~
+
 ## 1. FastAPI và Tunnel
 
 **Cửa sổ A.** Dùng môi trường sandbox đã cài ở máy này. Xác nhận backend/.env và các DB portable đều của DEV. FastAPI có thể khởi tạo dữ liệu lúc khởi động. Lưu một khóa DEV ngẫu nhiên tối thiểu 32 ký tự ASCII trong trình quản lý mật khẩu. Dùng cùng giá trị cho FRAUDGUARD_INTEGRATION_KEY phía FastAPI và FRAUDGUARD_API_KEY phía Worker. Không ghi khóa vào lệnh, Git hoặc chat.
