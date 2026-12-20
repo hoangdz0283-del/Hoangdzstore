@@ -1740,9 +1740,11 @@ function checkoutPaymentStateMessage(order) {
 }
 
 function receiptAvailable(order) {
-    return order?.payment_status === "paid" || order?.research_payment === "completed" ||
-        (order?.payment_method === "cod" && order.status !== "cancelled" && !order.checkout_denied &&
-         order.checkout_review_status !== "pending" && order.checkout_authentication_status !== "required");
+    if (order?.payment_method === "cod") {
+        return order.checkout_gate === "ready" && order.status !== "cancelled" && !order.checkout_denied &&
+            order.checkout_review_status !== "pending" && order.checkout_authentication_status !== "required";
+    }
+    return order?.payment_status === "paid" || order?.research_payment === "completed";
 }
 
 function renderPaidReceipt(order) {
@@ -1757,11 +1759,12 @@ function renderPaidReceipt(order) {
         ? "Thanh toán mô phỏng thành công · Không thu tiền"
         : order.payment_method === "cod" && order.payment_status !== "paid" ? "Đã nhận đơn · Thanh toán khi nhận hàng" : "Thanh toán đã được xác nhận";
     const receipt = document.getElementById("order-receipt-content");
+    const estimate = getDemoShippingMethod(order.shipping_method)?.estimate;
     receipt.innerHTML = `<div class="receipt-heading">
             <span class="receipt-success-icon" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
             <div>
                 <p class="receipt-eyebrow">${escapeHTML(order.recipient_name || currentUser?.full_name || "Khách hàng")}, đơn hàng của bạn đã được ghi nhận.</p>
-                <h1>Cảm ơn bạn đã đặt hàng!</h1>
+                <h1>${order.payment_method === "cod" ? "Đặt hàng thành công" : "Cảm ơn bạn đã đặt hàng!"}</h1>
                 <p class="receipt-number">${escapeHTML(formatPrice(order.total_amount))} · Đơn hàng #${Number(order.id)}</p>
             </div>
         </div>
@@ -1774,7 +1777,7 @@ function renderPaidReceipt(order) {
             <aside class="receipt-details">
                 <section>
                     <h2>Thông tin giao hàng</h2>
-                    ${buyerDeliveryEstimate(order)}
+                    ${estimate ? `<p>Thời gian dự kiến: ${escapeHTML(estimate)}</p>` : ""}
                     <p>${escapeHTML(order.recipient_name || "Chưa cung cấp")}</p>
                     <p>${escapeHTML(order.recipient_phone || "")}</p>
                     ${(order.shipping_details?.email || currentUser?.email) ? `<p>${escapeHTML(order.shipping_details?.email || currentUser.email)}</p>` : ""}
@@ -2086,6 +2089,9 @@ function handleApplicationRoute(verifiedOrder) {
             customerApiRequest("/api/orders/" + receiptId).then(order => {
                 if (location.hash !== "#" + route) return;
                 if (receiptAvailable(order)) renderPaidReceipt(order);
+                else if (order.checkout_gate === "review" || order.checkout_review_status === "pending") {
+                    content.textContent = "Chờ duyệt · Đơn hàng #" + receiptId;
+                }
                 else content.textContent = "Đơn hàng chưa được xác nhận thanh toán.";
             }).catch(error => {
                 if (location.hash === "#" + route) content.textContent = error.message || "Chưa thể kiểm tra đơn hàng.";
