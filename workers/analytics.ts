@@ -54,7 +54,6 @@ export interface StoredAnalyticsEvent {
   anonymous_id: string;
   payload: Record<string, string | number>;
   product_id?: number;
-  search_term?: string;
   page?: string;
   interaction?: string;
   item_count?: number;
@@ -77,29 +76,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isProductId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-function safeSearchTerm(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const term = value.trim().replace(/\s+/g, " ").slice(0, 80);
-  const normalized = term.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("vi");
-  const sensitiveTerms = [
-    "password", "passwd", "passphrase", "password_hash", "hash", "token", "secret",
-    "authorization", "bearer", "api key", "api_key", "apikey", "mat khau", "cvv",
-    "cvc", "credit card", "debit card", "card number", "payment", "thanh toan",
-    "ngan hang", "tai khoan", "so tai khoan"
-  ];
-  const hasSensitiveValue =
-    /[\w.+-]+@[\w.-]+\.[A-Z]{2,}/i.test(term) ||
-    /\+?\d[\d\s().-]{7,}\d/.test(term) ||
-    /(?:\d[\s-]?){13,19}/.test(term) ||
-    /\b[a-f0-9]{32,}\b/i.test(term) ||
-    /^[a-z0-9_-]{16,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}$/i.test(term) ||
-    sensitiveTerms.some(sensitiveTerm => normalized.includes(sensitiveTerm));
-  if (!term || hasSensitiveValue) {
-    return null;
-  }
-  return term;
 }
 
 export async function createAnalyticsEvent(
@@ -139,8 +115,6 @@ export async function createAnalyticsEvent(
       break;
     }
     case "search": {
-      const term = safeSearchTerm(payload.term);
-      if (term) safePayload.term = term;
       break;
     }
     case "chatbot_interaction": {
@@ -202,12 +176,10 @@ function eventMetadata(event: AnalyticsEvent): Record<string, string> {
   for (const [key, value] of Object.entries(event.payload)) {
     const metadataKey = {
       product_id: "productId",
-      search_term: "searchTerm",
       page: "page",
       interaction: "interaction",
       item_count: "itemCount",
-      quantity: "quantity",
-      term: "searchTerm"
+      quantity: "quantity"
     }[key];
     if (metadataKey) metadata[metadataKey] = String(value);
   }
@@ -226,7 +198,7 @@ export async function writeAnalyticsEvent(
     event_id: event.event_id,
     event_type: event.event_type,
     anonymous_id: event.anonymous_id,
-    payload: event.payload,
+    payload: event.event_type === "search" ? {} : event.payload,
     ...(event.data_source ? { data_source: event.data_source } : {})
   };
   await bucket.put(key, `${JSON.stringify(stored)}\n`, {
@@ -323,10 +295,6 @@ export async function buildAnalyticsReport(
       event.product_id = productId;
       event.payload.product_id = productId;
     }
-    if (metadata.searchTerm) {
-      event.search_term = metadata.searchTerm.slice(0, 80);
-      event.payload.term = event.search_term;
-    }
     if (metadata.page) {
       event.page = metadata.page;
       event.payload.page = metadata.page;
@@ -346,7 +314,6 @@ export async function buildAnalyticsReport(
   const activeUsers = new Set<string>();
   const activeUsersByPeriod = new Map<string, Set<string>>();
   const productViews = new Map<number, number>();
-  const searchTerms = new Map<string, number>();
   const periodKey = (timestamp: number) => {
     const parts = eventDateParts(new Date(timestamp));
     return name === "24h" ? `${parts.date} ${parts.hour}:00` : parts.date;
@@ -360,9 +327,6 @@ export async function buildAnalyticsReport(
     activeUsersByPeriod.set(period, visitors);
     if (event.event_type === "product_view" && event.product_id) {
       productViews.set(event.product_id, (productViews.get(event.product_id) || 0) + 1);
-    }
-    if (event.event_type === "search" && event.search_term) {
-      searchTerms.set(event.search_term, (searchTerms.get(event.search_term) || 0) + 1);
     }
   }
 
@@ -440,10 +404,7 @@ export async function buildAnalyticsReport(
         name: productNames.get(product_id) || `Sản phẩm #${product_id}`,
         views
       })),
-      top_search_terms: [...searchTerms.entries()]
-        .sort((left, right) => right[1] - left[1])
-        .slice(0, 10)
-        .map(([term, searches]) => ({ term, searches }))
+      top_search_terms: []
     },
     orders_total: ordersTotal,
     orders_by_period: ordersByPeriod,

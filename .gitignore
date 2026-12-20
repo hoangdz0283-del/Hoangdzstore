@@ -18,6 +18,10 @@ basinCatalog/.venv/
 # Node dependencies
 node_modules/
 .wrangler/
+/wrangler.remote-dev.draft.jsonc
+/artifacts/
+*.aes256
+*.verified.json
 .dev.vars
 .dev.vars.*
 !.dev.vars.example

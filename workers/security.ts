@@ -71,10 +71,23 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   }
 }
 
-export async function createAccessToken(userId: number, secret: string): Promise<string> {
+export interface AccessTokenClaims {
+  userId: number;
+  sessionVersion: number;
+}
+
+export async function createAccessToken(
+  userId: number,
+  secret: string,
+  sessionVersion = 0
+): Promise<string> {
+  if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 0) {
+    throw new TypeError("Invalid session version.");
+  }
   const header = bytesToBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = bytesToBase64Url(encoder.encode(JSON.stringify({
     sub: String(userId),
+    sv: sessionVersion,
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24
   })));
   const unsigned = `${header}.${payload}`;
@@ -89,7 +102,10 @@ export async function createAccessToken(userId: number, secret: string): Promise
   return `${unsigned}.${bytesToBase64Url(new Uint8Array(signature))}`;
 }
 
-export async function verifyAccessToken(token: string, secret: string): Promise<number | null> {
+export async function verifyAccessTokenClaims(
+  token: string,
+  secret: string
+): Promise<AccessTokenClaims | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
@@ -97,11 +113,15 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
     const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0]))) as { alg?: string };
     const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1]))) as {
       sub?: string;
+      sv?: number;
       exp?: number;
     };
     if (header.alg !== "HS256" || !payload.sub || !Number.isSafeInteger(payload.exp)) return null;
     const userId = Number(payload.sub);
-    if (!Number.isSafeInteger(userId) || userId <= 0 || (payload.exp ?? 0) <= Math.floor(Date.now() / 1000)) {
+    const sessionVersion = payload.sv ?? 0;
+    if (!Number.isSafeInteger(userId) || userId <= 0 ||
+        !Number.isSafeInteger(sessionVersion) || sessionVersion < 0 ||
+        (payload.exp ?? 0) <= Math.floor(Date.now() / 1000)) {
       return null;
     }
 
@@ -118,10 +138,15 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
       base64UrlToBytes(parts[2]),
       encoder.encode(`${parts[0]}.${parts[1]}`)
     );
-    return valid ? userId : null;
+    return valid ? { userId, sessionVersion } : null;
   } catch {
     return null;
   }
+}
+
+export async function verifyAccessToken(token: string, secret: string): Promise<number | null> {
+  const claims = await verifyAccessTokenClaims(token, secret);
+  return claims?.userId ?? null;
 }
 
 export async function sha256Hex(value: string): Promise<string> {

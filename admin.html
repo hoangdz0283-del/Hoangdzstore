@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản trị | FraudGuard AI</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-layout">
+    <aside class="admin-sidebar">
+        <a class="admin-brand" href="/index.html">FraudGuard AI</a>
+        <nav aria-label="Điều hướng quản trị">
+            <button type="button" data-admin-tab="dashboard" class="active">Tổng quan</button>
+            <button type="button" data-admin-tab="orders">Đơn hàng</button>
+            <button type="button" data-admin-tab="products">Sản phẩm</button>
+            <button type="button" data-admin-tab="customers">Khách hàng</button>
+            <button type="button" data-admin-tab="fraud">Kiểm duyệt giao dịch</button>
+        </nav>
+        <button id="admin-logout" class="admin-sidebar-logout" type="button">Đăng xuất</button>
+    </aside>
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <div>
+                <span>Khu vực quản trị</span>
+                <strong id="admin-page-title">Tổng quan</strong>
+            </div>
+            <a href="/index.html">Về cửa hàng</a>
+        </header>
+
+        <section id="admin-login-view" class="admin-login-view">
+            <form id="admin-login-form" class="admin-login-card">
+                <span class="eyebrow">Đăng nhập quản trị</span>
+                <h1>FraudGuard AI</h1>
+                <label>Email
+                    <input name="email" type="email" autocomplete="username" required>
+                </label>
+                <label>Mật khẩu
+                    <input name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <p id="admin-login-error" role="alert"></p>
+                <button type="submit" class="primary-button">Đăng nhập</button>
+            </form>
+        </section>
+
+        <section id="admin-app-view" class="admin-app" hidden>
+            <div id="admin-dashboard-panel" class="admin-panel">
+                <div class="admin-stat-grid" id="admin-stats"></div>
+            </div>
+            <div id="admin-orders-panel" class="admin-panel" hidden>
+                <div class="admin-panel-heading"><h2>Quản lý đơn hàng</h2><button id="admin-refresh" type="button">Làm mới</button></div>
+                <div class="admin-table-wrap"><table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Thanh toán</th><th>Trạng thái</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody id="admin-orders-body"></tbody></table></div>
+                <section id="admin-order-detail" aria-live="polite"></section>
+            </div>
+            <div id="admin-products-panel" class="admin-panel" hidden>
+                <div class="admin-panel-heading"><h2>Sản phẩm</h2></div>
+                <form id="admin-product-form">
+                    <h3 id="admin-product-form-title">Thêm sản phẩm</h3>
+                    <input type="hidden" name="product_id">
+                    <label>Tên sản phẩm <input name="name" required maxlength="200"></label>
+                    <label>Thương hiệu <input name="brand" required maxlength="100"></label>
+                    <label>Danh mục <input name="category" required maxlength="100"></label>
+                    <label>Mô tả <textarea name="description" maxlength="4000"></textarea></label>
+                    <label>Giá <input name="price" type="number" min="1" step="1" required></label>
+                    <label>Giá khuyến mãi <input name="sale_price" type="number" min="1" step="1"></label>
+                    <label>Đường dẫn ảnh <input name="image" required maxlength="500"></label>
+                    <label>Nhãn <input name="badge" maxlength="80"></label>
+                    <label>Tồn kho <input name="stock" type="number" min="0" step="1" required></label>
+                    <label>Thông số JSON <textarea name="specifications" rows="3">{}</textarea></label>
+                    <label><input name="is_active" type="checkbox" checked> Đang kinh doanh</label>
+                    <button type="submit" class="primary-button">Lưu sản phẩm</button>
+                    <button id="admin-product-cancel-edit" type="button" hidden>Hủy sửa</button>
+                </form>
+                <div class="admin-table-wrap"><table><thead><tr><th>Tên</th><th>Thương hiệu</th><th>Danh mục</th><th>Giá</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="admin-products-body"></tbody></table></div>
+            </div>
+            <div id="admin-customers-panel" class="admin-panel" hidden>
+                <div class="admin-panel-heading"><h2>Khách hàng</h2></div>
+                <div class="admin-table-wrap"><table><thead><tr><th>Tên</th><th>Email</th><th>Số điện thoại</th><th>Đơn hàng</th><th>Thao tác</th></tr></thead><tbody id="admin-customers-body"></tbody></table></div>
+                <section id="admin-customer-detail" aria-live="polite"></section>
+            </div>
+            <div id="admin-fraud-panel" class="admin-panel" hidden>
+                <div class="admin-panel-heading"><h2>Kiểm duyệt giao dịch</h2></div>
+                <div class="admin-table-wrap">
+                    <table>
+                        <thead><tr><th>Đơn hàng</th><th>Khách hàng</th><th>Fraud Probability</th><th>Risk Score</th><th>Mức rủi ro</th><th>Quyết định</th><th>GNN</th><th>Lý do</th><th>Thao tác</th></tr></thead>
+                        <tbody id="admin-fraud-body"></tbody>
+                    </table>
+                </div>
+                <section id="admin-fraud-detail" aria-live="polite"></section>
+                <h3>Nhật ký quản trị</h3>
+                <div class="admin-table-wrap"><table><thead><tr><th>Thời gian</th><th>Quản trị viên</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody id="admin-audit-body"></tbody></table></div>
+            </div>
+        </section>
+    </main>
+    <script src="js/config.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

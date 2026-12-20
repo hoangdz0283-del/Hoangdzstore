@@ -19,9 +19,13 @@
 		}
 	],
 	"vars": {
-		"CORS_ORIGINS": "https://hoangdzstore.pages.dev",
-		"AI_PROVIDER": "workers-ai",
-		"AI_MODEL": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
-		"ANALYTICS_MODE": "demo"
+    "CORS_ORIGINS": "https://hoangdzstore.pages.dev",
+    "AI_PROVIDER": "workers-ai",
+    "AI_MODEL": "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
+    "ANALYTICS_MODE": "demo",
+    "DEMO_CHECKOUT_MODE": "true",
+    "VNPAY_RETURN_URL": "https://hoangdzstore.pages.dev/",
+    "VNPAY_IPN_URL": "https://hoangdz-store-api.hoangdz0283.workers.dev/api/payments/vnpay/ipn",
+    "VNPAY_ENABLED": "true"
 	}
 }
