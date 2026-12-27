@@ -7,11 +7,11 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/admin.css">
 </head>
-<body class="admin-layout">
+<body class="admin-layout hdz-admin">
     <aside class="admin-sidebar">
-        <a class="admin-brand" href="/index.html">FraudGuard AI</a>
+        <a class="admin-brand" href="/index.html"><span class="ha-logo" data-icon="review"></span><span>FraudGuard AI<small>HoangDZStore</small></span></a>
         <nav aria-label="Điều hướng quản trị">
-            <button type="button" data-admin-tab="dashboard" class="active">Tổng quan</button>
+            <button type="button" data-admin-tab="dashboard" class="active" aria-pressed="true">Tổng quan</button>
             <button type="button" data-admin-tab="orders">Đơn hàng</button>
             <button type="button" data-admin-tab="products">Sản phẩm</button>
             <button type="button" data-admin-tab="customers">Khách hàng</button>
@@ -22,10 +22,10 @@
     <main class="admin-main">
         <header class="admin-topbar">
             <div>
-                <span>Khu vực quản trị</span>
+                <span>Quản trị</span>
                 <strong id="admin-page-title">Tổng quan</strong>
             </div>
-            <a href="/index.html">Về cửa hàng</a>
+            <a href="/index.html" data-ha-button="shop">Về cửa hàng</a>
         </header>
 
         <section id="admin-login-view" class="admin-login-view">
@@ -39,18 +39,33 @@
                     <input name="password" type="password" autocomplete="current-password" required>
                 </label>
                 <p id="admin-login-error" role="alert"></p>
-                <button type="submit" class="primary-button">Đăng nhập</button>
+                <button type="submit" data-ha-button="lock">Đăng nhập</button>
             </form>
         </section>
 
         <section id="admin-app-view" class="admin-app" hidden>
             <div id="admin-dashboard-panel" class="admin-panel">
+                <div class="admin-panel-heading"><h2>Tổng quan</h2></div>
                 <div class="admin-stat-grid" id="admin-stats"></div>
             </div>
             <div id="admin-orders-panel" class="admin-panel" hidden>
-                <div class="admin-panel-heading"><h2>Quản lý đơn hàng</h2><button id="admin-refresh" type="button">Làm mới</button></div>
-                <div class="admin-table-wrap"><table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Thanh toán</th><th>Trạng thái</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody id="admin-orders-body"></tbody></table></div>
-                <section id="admin-order-detail" aria-live="polite"></section>
+                <div class="admin-panel-heading"><div><h2>Đơn hàng</h2><p>Kiểm tra thanh toán và cập nhật trạng thái từng đơn.</p></div>
+                    <button id="admin-refresh" data-ha-button="refresh" type="button">Làm mới</button>
+                </div>
+                <div class="ha-filters" data-area="orders" role="search" aria-label="Lọc trong danh sách đã tải">
+                    <label><span>Tìm trong danh sách đã tải</span><input class="ha-input" type="search" placeholder="Mã đơn, tên hoặc email" autocomplete="off"></label>
+                    <label><span>Trạng thái đơn</span><select class="ha-select" data-filter="order"><option value="">Tất cả</option></select></label>
+                    <button type="button" data-ha-button="refresh">Xóa lọc</button>
+                </div>
+                <p class="ha-match" id="admin-orders-matches" role="status" hidden></p>
+                <p class="ha-message" id="admin-orders-message" role="status" hidden></p>
+                <div class="admin-table-wrap ha-table-wrap ha-panel">
+                    <table class="ha-table ha-table--orders">
+                        <colgroup><col><col><col><col><col></colgroup>
+                        <thead><tr><th scope="col">Đơn hàng / Khách hàng</th><th scope="col">Tổng tiền</th><th scope="col">Thanh toán</th><th scope="col">Trạng thái đơn</th><th scope="col">Thao tác</th></tr></thead>
+                        <tbody id="admin-orders-body"></tbody>
+                    </table>
+                </div>
             </div>
             <div id="admin-products-panel" class="admin-panel" hidden>
                 <div class="admin-panel-heading"><h2>Sản phẩm</h2></div>
@@ -68,30 +83,52 @@
                     <label>Tồn kho <input name="stock" type="number" min="0" step="1" required></label>
                     <label>Thông số JSON <textarea name="specifications" rows="3">{}</textarea></label>
                     <label><input name="is_active" type="checkbox" checked> Đang kinh doanh</label>
-                    <button type="submit" class="primary-button">Lưu sản phẩm</button>
-                    <button id="admin-product-cancel-edit" type="button" hidden>Hủy sửa</button>
+                    <button type="submit" data-ha-button="update">Lưu sản phẩm</button>
+                    <button id="admin-product-cancel-edit" data-ha-button="cancel" type="button" hidden>Hủy sửa</button>
                 </form>
-                <div class="admin-table-wrap"><table><thead><tr><th>Tên</th><th>Thương hiệu</th><th>Danh mục</th><th>Giá</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="admin-products-body"></tbody></table></div>
+                <div class="admin-table-wrap ha-table-wrap ha-panel"><table class="ha-table ha-secondary"><thead><tr><th>Tên</th><th>Thương hiệu</th><th>Danh mục</th><th>Giá</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="admin-products-body"></tbody></table></div>
             </div>
             <div id="admin-customers-panel" class="admin-panel" hidden>
                 <div class="admin-panel-heading"><h2>Khách hàng</h2></div>
-                <div class="admin-table-wrap"><table><thead><tr><th>Tên</th><th>Email</th><th>Số điện thoại</th><th>Đơn hàng</th><th>Thao tác</th></tr></thead><tbody id="admin-customers-body"></tbody></table></div>
+                <div class="admin-table-wrap ha-table-wrap ha-panel"><table class="ha-table ha-secondary"><thead><tr><th>Tên</th><th>Email</th><th>Số điện thoại</th><th>Đơn hàng</th><th>Thao tác</th></tr></thead><tbody id="admin-customers-body"></tbody></table></div>
                 <section id="admin-customer-detail" aria-live="polite"></section>
             </div>
             <div id="admin-fraud-panel" class="admin-panel" hidden>
-                <div class="admin-panel-heading"><h2>Kiểm duyệt giao dịch</h2></div>
-                <div class="admin-table-wrap">
-                    <table>
-                        <thead><tr><th>Đơn hàng</th><th>Khách hàng</th><th>Fraud Probability</th><th>Risk Score</th><th>Mức rủi ro</th><th>Quyết định</th><th>GNN</th><th>Lý do</th><th>Thao tác</th></tr></thead>
+                <div class="admin-panel-heading"><div><h2>Kiểm duyệt giao dịch</h2><p>Đối chiếu kết quả FraudGuard AI trước khi xử lý giao dịch.</p></div></div>
+                <div class="ha-filters" data-area="fraud" role="search" aria-label="Lọc trong danh sách đã tải">
+                    <label><span>Tìm trong danh sách đã tải</span><input class="ha-input" type="search" placeholder="Mã đơn, tên hoặc email" autocomplete="off"></label>
+                    <label><span>Mức rủi ro</span><select class="ha-select" data-filter="risk"><option value="">Tất cả</option></select></label>
+                    <button type="button" data-ha-button="refresh">Xóa lọc</button>
+                </div>
+                <p class="ha-match" id="admin-fraud-matches" role="status" hidden></p>
+                <p class="ha-message" id="admin-fraud-message" role="status" hidden></p>
+                <div class="admin-table-wrap ha-table-wrap ha-panel">
+                    <table class="ha-table ha-table--review">
+                        <colgroup><col><col><col><col></colgroup>
+                        <thead><tr><th scope="col">Đơn hàng / Khách hàng</th><th scope="col">Rủi ro</th><th scope="col">Hướng xử lý</th><th scope="col">Thao tác</th></tr></thead>
                         <tbody id="admin-fraud-body"></tbody>
                     </table>
                 </div>
-                <section id="admin-fraud-detail" aria-live="polite"></section>
                 <h3>Nhật ký quản trị</h3>
-                <div class="admin-table-wrap"><table><thead><tr><th>Thời gian</th><th>Quản trị viên</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody id="admin-audit-body"></tbody></table></div>
+                <div class="admin-table-wrap ha-table-wrap ha-panel"><table class="ha-table ha-secondary"><thead><tr><th>Thời gian</th><th>Quản trị viên</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody id="admin-audit-body"></tbody></table></div>
             </div>
         </section>
     </main>
+    <dialog id="admin-detail" aria-labelledby="admin-detail-title">
+        <form method="dialog"><button type="submit" data-ha-button="close" autofocus>Đóng</button></form>
+        <section id="admin-order-detail" hidden></section>
+        <section id="admin-fraud-detail" hidden></section>
+    </dialog>
+    <dialog id="admin-confirm" aria-labelledby="admin-confirm-title" aria-describedby="admin-change">
+        <form method="dialog">
+            <h3 id="admin-confirm-title"></h3>
+            <p id="admin-change"></p>
+            <div class="ha-actions">
+                <button type="submit" data-ha-button="cancel" value="cancel" autofocus>Hủy</button>
+                <button type="submit" data-ha-button="update" value="confirm">Xác nhận</button>
+            </div>
+        </form>
+    </dialog>
     <script src="js/config.js"></script>
     <script src="js/admin.js"></script>
 </body>
