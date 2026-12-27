@@ -11,7 +11,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body>
 
@@ -36,13 +35,13 @@
 
             <div class="nav-actions">
                 <button id="account-toggle" class="account-toggle" aria-label="Mở tài khoản">
-                    <i class="fa-solid fa-user"></i>
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#user"></use></svg></i>
                     <span id="account-toggle-label">Đăng nhập</span>
                 </button>
                 <div class="customer-orders-menu">
                     <button id="customer-orders-toggle" class="customer-orders-toggle" type="button"
                         aria-label="Mở menu đơn hàng" aria-expanded="false" aria-controls="customer-orders-menu">
-                        <i class="fa-solid fa-box-open"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#box"></use></svg></i>
                         <span>Đơn hàng</span>
                     </button>
                     <nav id="customer-orders-menu" class="customer-orders-menu-panel"
@@ -54,23 +53,23 @@
 
 
                 <button id="search-toggle" aria-label="Tìm kiếm">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#search"></use></svg></i>
                 </button>
 
-                <button id="cart-toggle" class="cart-button" aria-label="Giỏ hàng">
-                    <i class="fa-solid fa-bag-shopping"></i>
+                <button id="cart-toggle" class="cart-button" aria-label="Giỏ hàng" aria-haspopup="dialog" aria-controls="cart-overlay">
+                    <svg class="cart-symbol" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 7h16l1 14H3L4 7Zm4 3V6a4 4 0 0 1 8 0v4"/></svg>
                     <span id="cart-count">0</span>
                 </button>
 
                 <button class="menu-toggle" id="menu-toggle" aria-label="Menu">
-                    <i class="fa-solid fa-bars"></i>
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#bars"></use></svg></i>
                 </button>
             </div>
         </div>
 
         <div class="search-box container" id="search-box">
             <label class="catalog-search">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#search"></use></svg></i>
                 <input type="search" id="search-input" aria-label="Tìm theo tên sản phẩm" placeholder="Bạn đang tìm sản phẩm nào?" autocomplete="off">
             </label>
         </div>
@@ -85,7 +84,7 @@
                     <h1>Công nghệ<br>cho cuộc sống <span>tốt hơn.</span></h1>
                     <p>Khám phá thế giới công nghệ hiện đại với những sản phẩm chính hãng, chất lượng và mức giá hấp dẫn.</p>
                     <a href="#products" class="primary-button">
-                        Khám phá ngay <i class="fa-solid fa-arrow-right"></i>
+                        Khám phá ngay <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#right"></use></svg></i>
                     </a>
                 </div>
 
@@ -151,27 +150,27 @@
 
                 <div class="category-grid">
                     <button class="category-card active" data-category="all">
-                        <i class="fa-solid fa-border-all"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#grid"></use></svg></i>
                         <span>Tất cả</span>
                     </button>
 
                     <button class="category-card" data-category="phone">
-                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#phone"></use></svg></i>
                         <span>Điện thoại</span>
                     </button>
 
                     <button class="category-card" data-category="laptop">
-                        <i class="fa-solid fa-laptop"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#laptop"></use></svg></i>
                         <span>Laptop</span>
                     </button>
 
                     <button class="category-card" data-category="audio">
-                        <i class="fa-solid fa-headphones"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#headphones"></use></svg></i>
                         <span>Âm thanh</span>
                     </button>
 
                     <button class="category-card" data-category="accessory">
-                        <i class="fa-solid fa-plug"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#plug"></use></svg></i>
                         <span>Phụ kiện</span>
                     </button>
                 </div>
@@ -304,13 +303,13 @@
                         <p>Theo dõi trạng thái giao hàng và xem lại các đơn đã đặt.</p>
                     </div>
                     <button id="customer-orders-refresh" class="admin-refresh">
-                        <i class="fa-solid fa-rotate"></i> Làm mới
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#rotate"></use></svg></i> Làm mới
                     </button>
                 </div>
 
                 <form id="customer-orders-filters" class="admin-toolbar">
                     <label class="admin-search">
-                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#search"></use></svg></i>
                         <input id="customer-order-search" type="search" inputmode="numeric" aria-label="Tìm theo mã đơn hàng" placeholder="Tìm theo mã đơn hàng">
                     </label>
                     <select id="customer-status-filter" aria-label="Lọc trạng thái đơn hàng">
@@ -385,10 +384,10 @@
                     <h2>Đổi mới công nghệ.<br>Nâng tầm trải nghiệm.</h2>
                     <p>Khám phá thiết bị từ Apple, Samsung, ASUS, LG và Lenovo theo nhu cầu của bạn.</p>
                     <a href="#products" class="primary-button">
-                        Mua sắm ngay <i class="fa-solid fa-arrow-right"></i>
+                        Mua sắm ngay <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#right"></use></svg></i>
                     </a>
                 </div>
-                <i class="fa-solid fa-laptop promo-icon"></i>
+                <i class="shop-icon promo-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#laptop"></use></svg></i>
             </div>
         </section>
 
@@ -398,17 +397,17 @@
                 <h2>Công nghệ chất lượng,<br>trải nghiệm khác biệt.</h2>
                 <div class="benefit-grid">
                     <div>
-                        <i class="fa-solid fa-shield-halved"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#shield"></use></svg></i>
                         <h3>Sản phẩm chất lượng</h3>
                         <p>Thông tin sản phẩm minh bạch, nguồn gốc rõ ràng.</p>
                     </div>
                     <div>
-                        <i class="fa-solid fa-truck-fast"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#truck"></use></svg></i>
                         <h3>Giao hàng tiện lợi</h3>
                         <p>Hỗ trợ thông tin giao hàng nhanh chóng.</p>
                     </div>
                     <div>
-                        <i class="fa-solid fa-headset"></i>
+                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#headphones"></use></svg></i>
                         <h3>Hỗ trợ khách hàng</h3>
                         <p>Luôn sẵn sàng giải đáp thắc mắc của bạn.</p>
                     </div>
@@ -451,11 +450,14 @@
     </footer>
 
     <div class="cart-overlay" id="cart-overlay">
-        <div class="cart-panel">
+        <div class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cart-title">
             <div class="cart-header">
-                <h2>Giỏ hàng của bạn</h2>
+                <div>
+                    <h2 id="cart-title">Giỏ hàng của bạn</h2>
+                    <p id="cart-summary-count" role="status"></p>
+                </div>
                 <button id="cart-close" aria-label="Đóng giỏ hàng">
-                    <i class="fa-solid fa-xmark"></i>
+                    <svg class="cart-symbol" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
             </div>
 
@@ -476,7 +478,7 @@
     <div id="product-detail-modal" class="modal-overlay" aria-hidden="true">
         <div class="product-detail-modal-box" role="dialog" aria-modal="true" aria-labelledby="product-detail-title">
             <button id="product-detail-close" class="modal-close" type="button" aria-label="Đóng chi tiết sản phẩm">
-                <i class="fa-solid fa-xmark"></i>
+                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#close"></use></svg></i>
             </button>
             <div id="product-detail-content"></div>
         </div>
@@ -487,7 +489,8 @@
             <h2 id="research-card-title">Xác thực giao dịch mô phỏng</h2>
             <p>FraudGuard AI · Không thu tiền thật</p>
             <p id="research-card-summary"></p>
-            <label>Mã xác thực<input name="verification" type="password" inputmode="numeric" autocomplete="off" maxlength="5" required></label>
+            <label>Mã xác thực<input name="verification" type="password" inputmode="numeric" autocomplete="off" maxlength="5" required aria-describedby="research-code-error"></label>
+            <small id="research-code-error" role="alert" hidden>Vui lòng nhập mã xác thực.</small>
             <button class="primary-button" value="verify">Xác nhận</button>
             <button class="secondary-button" value="cancel" formnovalidate>Hủy</button>
         </form>
@@ -500,7 +503,7 @@
                     FraudGuard<span>AI.</span>
                 </a>
                 <a id="checkout-back-to-cart" class="checkout-return-link" href="#cart">
-                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#left"></use></svg></i>
                     Quay lại giỏ hàng
                 </a>
             </header>
@@ -571,41 +574,16 @@
                             <p id="checkout-demo-banner" class="checkout-demo-banner" hidden>
                                 Môi trường này không tự xử lý giao dịch tiền thật.
                             </p>
-                            <p id="checkout-payment-label" class="checkout-payment-label">Phương thức thanh toán</p>
-                            <div class="checkout-payment-methods" role="radiogroup" aria-labelledby="checkout-payment-label">
-                                <label class="checkout-payment-choice" for="checkout-stripe-method">
-                                    <input id="checkout-stripe-method" type="radio" name="payment_method" value="stripe_card" disabled>
-                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="fa-solid fa-credit-card"></i></span>
-                                    <span class="checkout-payment-choice-copy"><strong>Thẻ tín dụng / thẻ ghi nợ</strong><span id="checkout-stripe-availability">Thanh toán thẻ thử nghiệm hiện chưa khả dụng</span></span>
-                                </label>
-                                <label id="checkout-vnpay-choice" class="checkout-payment-choice" hidden>
-                                    <input type="radio" name="payment_method" value="vnpay">
-                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="fa-solid fa-wallet"></i></span>
-                                    <span class="checkout-payment-choice-copy"><strong>VNPAY</strong><span>Chọn cách thanh toán trên cổng VNPAY</span></span>
-                                </label>
-                                <label class="checkout-payment-choice" for="checkout-payment-cod">
-                                    <input id="checkout-payment-cod" type="radio" name="payment_method" value="cod" checked>
-                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
-                                        <i class="fa-solid fa-truck-fast"></i>
-                                    </span>
-                                    <span class="checkout-payment-choice-copy">
-                                        <strong>COD</strong>
-                                        <span>Thanh toán khi nhận hàng</span>
-                                    </span>
-                                </label>
-                                <label class="checkout-payment-choice" for="checkout-payment-bank">
-                                    <input id="checkout-payment-bank" type="radio" name="payment_method" value="bank_transfer">
-                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
-                                        <i class="fa-solid fa-building-columns"></i>
-                                    </span>
-                                    <span class="checkout-payment-choice-copy">
-                                        <strong>CHUYỂN KHOẢN</strong>
-                                        <span>Xác nhận thủ công sau khi đối soát</span>
-                                    </span>
-                                </label>
-                            </div>
+                            <section id="checkout-shipping-panel" class="checkout-shipping-panel" hidden>
+                                <label class="checkout-payment-label" for="checkout-shipping-method">Phương thức giao hàng</label>
+                                <select id="checkout-shipping-method"></select>
+                                <p id="checkout-shipping-estimate" class="checkout-payment-note"></p>
+                                <button id="checkout-shipping-update" class="secondary-button" type="button">
+                                    Cập nhật phương thức giao hàng
+                                </button>
+                            </section>
                             <section id="checkout-billing-section" class="checkout-billing-section" hidden aria-labelledby="checkout-billing-title">
-                                <h3 id="checkout-billing-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Địa chỉ thanh toán</h3>
+                                <h3 id="checkout-billing-title"><i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#pin"></use></svg></i> Địa chỉ thanh toán</h3>
                                 <label class="checkout-billing-same-as-shipping" for="checkout-billing-same-as-shipping">
                                     <input id="checkout-billing-same-as-shipping" type="checkbox" checked>
                                     <span>Giống địa chỉ giao hàng</span>
@@ -661,6 +639,39 @@
                                 </div>
                                 <input id="checkout-billing-address" type="hidden" name="billing_address" value="">
                             </section>
+                            <p id="checkout-payment-label" class="checkout-payment-label">Phương thức thanh toán</p>
+                            <div class="checkout-payment-methods" role="radiogroup" aria-labelledby="checkout-payment-label">
+                                <label class="checkout-payment-choice" for="checkout-stripe-method">
+                                    <input id="checkout-stripe-method" type="radio" name="payment_method" value="stripe_card" disabled>
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#card"></use></svg></i></span>
+                                    <span class="checkout-payment-choice-copy"><strong>Thẻ tín dụng / thẻ ghi nợ</strong><span id="checkout-stripe-availability">Thanh toán thẻ thử nghiệm hiện chưa khả dụng</span></span>
+                                </label>
+                                <label id="checkout-vnpay-choice" class="checkout-payment-choice">
+                                    <input type="radio" name="payment_method" value="vnpay" disabled aria-describedby="checkout-vnpay-unavailable">
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true"><i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#wallet"></use></svg></i></span>
+                                    <span class="checkout-payment-choice-copy"><strong>VNPAY</strong><span id="checkout-vnpay-unavailable" role="status">Đang kiểm tra kết nối VNPAY…</span></span>
+                                </label>
+                                <label class="checkout-payment-choice" for="checkout-payment-cod">
+                                    <input id="checkout-payment-cod" type="radio" name="payment_method" value="cod" checked>
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
+                                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#truck"></use></svg></i>
+                                    </span>
+                                    <span class="checkout-payment-choice-copy">
+                                        <strong>COD</strong>
+                                        <span>Thanh toán khi nhận hàng</span>
+                                    </span>
+                                </label>
+                                <label class="checkout-payment-choice" for="checkout-payment-bank">
+                                    <input id="checkout-payment-bank" type="radio" name="payment_method" value="bank_transfer">
+                                    <span class="checkout-payment-choice-icon" aria-hidden="true">
+                                        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#bank"></use></svg></i>
+                                    </span>
+                                    <span class="checkout-payment-choice-copy">
+                                        <strong>CHUYỂN KHOẢN</strong>
+                                        <span>Xác nhận thủ công sau khi đối soát</span>
+                                    </span>
+                                </label>
+                            </div>
                             <section id="checkout-stripe-fields" class="checkout-card-panel" hidden aria-labelledby="checkout-card-title">
                                 <div class="checkout-card-heading">
                                     <div class="checkout-card-heading-copy">
@@ -668,10 +679,15 @@
                                         <p class="checkout-payment-note">Thanh toán an toàn bằng thẻ. Thông tin thẻ của bạn được Stripe bảo vệ.</p>
                                     </div>
                                     <div class="checkout-card-brands" aria-label="Chấp nhận thẻ Visa và Mastercard">
-                                        <i class="fa-brands fa-cc-visa" aria-hidden="true"></i>
-                                        <i class="fa-brands fa-cc-mastercard" aria-hidden="true"></i>
+                                        <span>Visa</span>
+                                        <span>Mastercard</span>
                                     </div>
                                 </div>
+                                <fieldset id="wallet-checkout-choice" data-hdz-wallet hidden>
+                                    <legend>Chọn thẻ thanh toán</legend>
+                                    <div id="wallet-checkout-select"></div>
+                                </fieldset>
+                                <p id="wallet-checkout-status" role="status" hidden></p>
                                 <label class="stripe-cardholder-field" for="stripe-cardholder-name"><span>Tên chủ thẻ <span aria-hidden="true">*</span></span>
                                     <input id="stripe-cardholder-name" type="text" autocomplete="cc-name" maxlength="120" aria-required="true">
                                 </label>
@@ -687,6 +703,7 @@
                                     </label>
                                 </div>
                             </section>
+
                             <label id="checkout-vnpay-channel-label" class="checkout-payment-label" hidden>Cách thanh toán qua VNPAY
                                 <select id="checkout-vnpay-channel">
                                     <option value="VNPAYQR" hidden>VNPAY QR</option>
@@ -694,23 +711,15 @@
                                     <option value="INTCARD" hidden>Thẻ quốc tế qua VNPAY</option>
                                 </select>
                             </label>
-                            <section id="checkout-shipping-panel" class="checkout-shipping-panel" hidden>
-                                <label class="checkout-payment-label" for="checkout-shipping-method">Phương thức giao hàng</label>
-                                <select id="checkout-shipping-method"></select>
-                                <p id="checkout-shipping-estimate" class="checkout-payment-note"></p>
-                                <button id="checkout-shipping-update" class="secondary-button" type="button">
-                                    Cập nhật phương thức giao hàng
-                                </button>
-                            </section>
                             <section id="checkout-cod-panel" class="checkout-cod-panel">
-                                <i class="fa-solid fa-box" aria-hidden="true"></i>
+                                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#box"></use></svg></i>
                                 <div>
                                     <h3>Thanh toán khi nhận hàng</h3>
                                     <p>Bạn thanh toán trực tiếp khi nhận đơn. Đơn hàng chỉ được tạo sau khi bạn xác nhận.</p>
                                 </div>
                             </section>
                             <section id="checkout-bank-transfer-panel" class="checkout-bank-transfer-panel" hidden>
-                                <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
+                                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#bank"></use></svg></i>
                                 <div>
                                     <h3>Chuyển khoản ngân hàng thủ công</h3>
                                     <p>
@@ -720,7 +729,7 @@
                                 </div>
                             </section>
                             <section id="checkout-vnpay-panel" class="checkout-bank-transfer-panel" hidden>
-                                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#lock"></use></svg></i>
                                 <div>
                                     <h3>Thanh toán qua VNPAY</h3>
                                     <p>Bạn sẽ được chuyển đến trang thanh toán do VNPAY vận hành. Không nhập thông tin thẻ trên website này.</p>
@@ -767,7 +776,7 @@
     <div id="customer-login-modal" class="modal-overlay">
         <div class="modal-box customer-account-box">
             <button id="customer-login-close" class="modal-close" aria-label="Đóng">
-                <i class="fa-solid fa-xmark"></i>
+                <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#close"></use></svg></i>
             </button>
             <div id="account-auth-view">
                 <span class="eyebrow">FraudGuard AI</span>
@@ -825,6 +834,10 @@
                 <h2>Thông tin tài khoản</h2>
                 <p id="account-role-label" class="account-role-label"></p>
                 <p id="account-profile-message" class="account-form-message" role="status"></p>
+                <button id="wallet-open" type="button" hidden aria-haspopup="dialog">
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#card"></use></svg></i> Phương thức thanh toán
+                    <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#arrow"></use></svg></i>
+                </button>
 
                 <form id="account-profile-form" class="account-form">
                     <div class="account-name-fields">
@@ -900,7 +913,7 @@
     </aside>
 
     <button id="chatbot-toggle" class="chatbot-toggle" type="button" aria-expanded="false" aria-controls="chatbot-panel">
-        <i class="fa-solid fa-robot" aria-hidden="true"></i>
+        <i class="shop-icon" aria-hidden="true"><svg focusable="false"><use href="assets/images/store-icons.svg#bot"></use></svg></i>
         Hỏi FraudGuard AI
     </button>
     <section id="chatbot-panel" class="chatbot-panel" aria-label="Trợ lý tư vấn FraudGuard AI" hidden>
@@ -943,10 +956,61 @@
         </div>
     </section>
 
+    <template id="wallet-card-icon">
+        <svg class="wallet-icon" width="38" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="M2 9h20M6 15h5"/>
+        </svg>
+    </template>
+    <dialog id="card-wallet" data-hdz-wallet aria-modal="true" aria-labelledby="wallet-title" aria-describedby="wallet-test-note">
+        <header>
+            <h2 id="wallet-title">Phương thức thanh toán</h2>
+            <button id="wallet-close" type="button" aria-label="Đóng" autofocus>×</button>
+        </header>
+        <div class="wallet-content">
+            <p id="wallet-test-note"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M12 2 3.5 5v6c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V5z"/><path d="m8 12 3 3 5-6"/></svg> Chỉ dùng thẻ thử nghiệm</p>
+            <p id="wallet-alert" role="alert" tabindex="-1" hidden></p>
+            <p id="wallet-status" role="status" aria-atomic="true"></p>
+            <section id="wallet-manager">
+                <p id="wallet-list-title">Thẻ đã lưu</p>
+                <div id="wallet-cards" aria-labelledby="wallet-list-title"></div>
+                <button id="wallet-add" class="wallet-primary" type="button">Thêm thẻ</button>
+            </section>
+            <form id="wallet-form" novalidate hidden>
+                <div class="wallet-grid">
+                    <div class="wallet-wide"><span id="wallet-number-label">Số thẻ</span>
+                        <div class="wallet-host" role="group" id="wallet-number" aria-labelledby="wallet-number-label"></div>
+                    </div>
+                    <div><span id="wallet-expiry-label">Ngày hết hạn</span>
+                        <div class="wallet-host" role="group" id="wallet-expiry" aria-labelledby="wallet-expiry-label"></div>
+                    </div>
+                    <div><span id="wallet-cvc-label">Mã bảo mật</span>
+                        <div class="wallet-host" role="group" id="wallet-cvc" aria-labelledby="wallet-cvc-label"></div>
+                    </div>
+                    <label class="wallet-wide">Tên trên thẻ
+                        <input name="name" placeholder="Họ và tên" autocomplete="cc-name" maxlength="120" required>
+                    </label>
+                </div>
+                <h3>Địa chỉ thanh toán</h3>
+                <label class="wallet-check"><input type="checkbox" name="use_saved" aria-describedby="wallet-address-summary"> Dùng địa chỉ giao hàng đã lưu</label>
+                <p id="wallet-address-summary"></p>
+                <fieldset id="wallet-address" class="wallet-grid" aria-label="Địa chỉ thanh toán riêng"></fieldset>
+                <label class="wallet-check"><input type="checkbox" name="consent" required>
+                    Tôi đồng ý lưu thẻ với Stripe Sandbox để dùng cho lần mua sau.</label>
+                <button class="wallet-primary" type="submit">Thêm và tiếp tục</button>
+                <button id="wallet-back" type="button">Quay lại danh sách thẻ</button>
+            </form>
+            <div id="wallet-pending" hidden>
+                <button id="wallet-sync" class="wallet-primary" type="button">Kiểm tra trạng thái</button>
+                <button id="wallet-cancel" type="button">Hủy thiết lập thẻ</button>
+            </div>
+        </div>
+    </dialog>
     <script src="assets/images/manifest.js"></script>
     <script src="js/config.js"></script>
     <script src="js/checkout-idempotency.js"></script>
     <script src="js/stripe-card.js?v=checkout-type-3"></script>
+    <script src="js/saved-cards.js"></script>
+    <script src="js/cart-feedback.js"></script>
     <script src="js/app.js?v=vn-address-1"></script>
 </body>
 </html>

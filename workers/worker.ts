@@ -1,4 +1,5 @@
 import { wardsByProvince } from "./vn-wards";
+import { sandboxWalletEnabled, savedMethod, WalletError, walletRequest } from "./saved-cards";
 import vnProvinces from "../data/vn-provinces.json";
 import { cardEnabled, stripeIntent, StripeUnavailable, validStripeSignature, type StripeConfig, type CardIntent } from "./stripe-card";
 import {
@@ -687,8 +688,10 @@ type CheckoutGate = "ready" | "challenge" | "review" | "denied";
 
 const devWorkerOrigin = "https://hoangdz-store-api-dev.hoangdz0283.workers.dev";
 
-function isDevCod(request: Request, method: string): boolean {
-  return method === "cod" && new URL(request.url).origin === devWorkerOrigin;
+// Only the original, validated checkout method is authoritative. Hosted
+// payments are also stored as bank_transfer for compatibility with old orders.
+function isOfflinePayment(method: string): boolean {
+  return method === "cod" || method === "bank_transfer";
 }
 
 async function checkoutGate(env: Env, orderId: number): Promise<{
@@ -699,12 +702,13 @@ async function checkoutGate(env: Env, orderId: number): Promise<{
 }> {
   const assessment = await env.DB.prepare(`SELECT adaptive_decision, authentication_status,
       authentication_method, review_status, enforcement_action, risk_level, gnn_status,
-      o.checkout_fingerprint AS fingerprint, o.payment_method
+      o.checkout_fingerprint AS fingerprint, o.payment_method, o.payment_provider
     FROM fraud_assessments f JOIN orders o ON o.id=f.order_id WHERE f.order_id = ?`)
     .bind(orderId).first<{
       enforcement_action: string | null;
       fingerprint: string | null;
       payment_method: string;
+      payment_provider: string | null;
       risk_level: string;
       gnn_status: string;
       adaptive_decision: string;
@@ -723,8 +727,13 @@ async function checkoutGate(env: Env, orderId: number): Promise<{
   if (assessment.adaptive_decision === "DENY" || assessment.review_status === "rejected") {
     return { gate: "denied", ...state };
   }
-  if (assessment.fingerprint?.startsWith("VNPAYQR:") ||
-      (assessment.payment_method === "cod" && assessment.enforcement_action === "monitor_only")) {
+  // Never infer an exemption for a legacy pending order from its method alone.
+  if (assessment.enforcement_action === "monitor_only" && assessment.review_status === "not_required" &&
+      isOfflinePayment(assessment.payment_method) && !assessment.payment_provider &&
+      !assessment.fingerprint?.includes(":") && assessment.gnn_status === "complete") {
+    return { gate: "ready", ...state };
+  }
+  if (assessment.fingerprint?.startsWith("VNPAYQR:")) {
     if (assessment.risk_level === "critical" || assessment.gnn_status !== "complete")
       return { gate: "denied", ...state };
     if (assessment.enforcement_action === "reconcile") return { gate: "review", ...state };
@@ -1274,8 +1283,7 @@ async function evaluateAdaptiveRisk(
       }),
       signal: AbortSignal.timeout(10_000)
     });
-  } catch (error) {
-    console.warn("FraudGuard AI integration request failed:", error instanceof Error ? error.name : "unknown");
+  } catch {
     fail(503, "Không thể kết nối dịch vụ đánh giá giao dịch.");
   }
 
@@ -1301,11 +1309,26 @@ async function evaluateAdaptiveRisk(
   const modelVersion = gnn.version;
   const inferenceMs = gnn.inference_ms;
   const graphNeighbors = gnn.neighbors;
+  const offline = isOfflinePayment(paymentMethod);
+  // Only a complete, matching GraphSAGE response can exempt a cash or transfer order.
+  if (offline && (
+    result.checkout_id !== checkoutId ||
+    gnn.model !== "GraphSAGE" ||
+    (decision === "CHALLENGE" && result.authentication_status !== "challenge") ||
+    (typeof modelVersion === "string" && !modelVersion.trim()) ||
+    (typeof inferenceMs === "number" && inferenceMs < 0) ||
+    (risk.reasons !== undefined && (!Array.isArray(risk.reasons) || risk.reasons.some(item => typeof item !== "string"))) ||
+    (risk.factors !== undefined && (!Array.isArray(risk.factors) || risk.factors.some(item =>
+      !isRecord(item) || typeof item.code !== "string" || !Number.isFinite(item.points)))) ||
+    (gnn.factors !== undefined && (!Array.isArray(gnn.factors) || gnn.factors.some(item =>
+      !isRecord(item) || typeof item.feature !== "string" || !Number.isFinite(item.impact))))
+  )) fail(503, "Dịch vụ đánh giá giao dịch trả về dữ liệu không hợp lệ.");
+  const factorLimit = offline ? undefined : 20;
   const riskFactors = Array.isArray(risk.factors)
     ? risk.factors.filter(isRecord).map(factor => ({
       code: String(factor.code),
       points: Number(factor.points)
-    })).slice(0, 20)
+    })).slice(0, factorLimit)
     : [];
   if (
     gnn.status !== "complete" || typeof probability !== "number" || !Number.isFinite(probability) ||
@@ -1313,16 +1336,15 @@ async function evaluateAdaptiveRisk(
     typeof inferenceMs !== "number" || !Number.isFinite(inferenceMs) ||
     typeof graphNeighbors !== "number" || !Number.isInteger(graphNeighbors) || graphNeighbors < 0 ||
     typeof riskScore !== "number" || !Number.isInteger(riskScore) || riskScore < 0 || riskScore > 100 ||
-    !["low", "medium", "high", "critical"].includes(String(riskLevel)) ||
-    !["ALLOW", "CHALLENGE", "REVIEW", "DENY"].includes(String(decision)) ||
+    typeof riskLevel !== "string" || !["low", "medium", "high", "critical"].includes(riskLevel) ||
+    typeof decision !== "string" || !["ALLOW", "CHALLENGE", "REVIEW", "DENY"].includes(decision) ||
     (decision === "REVIEW" && result.authentication_status !== "manual_review") ||
     (decision === "ALLOW" && result.authentication_status !== "none")
   ) {
     fail(503, "Dịch vụ đánh giá giao dịch trả về kết quả không hợp lệ.");
   }
-  const monitorOnly = (paymentMethod === "VNPAYQR" || isDevCod(request, paymentMethod)) &&
-    riskLevel !== "critical" &&
-    (decision === "CHALLENGE" || decision === "REVIEW");
+  const monitorOnly = (offline && decision !== "DENY") ||
+    (paymentMethod === "VNPAYQR" && riskLevel !== "critical" && (decision === "CHALLENGE" || decision === "REVIEW"));
   const needsReview = !monitorOnly && decision === "CHALLENGE" && !(paymentMethod === "stripe_card" && researchCardMode(request, env));
   return {
     gnnProbability: probability,
@@ -1333,11 +1355,11 @@ async function evaluateAdaptiveRisk(
     riskLevel: riskLevel as "low" | "medium" | "high" | "critical",
     adaptiveDecision: needsReview ? "REVIEW" : decision as "ALLOW" | "CHALLENGE" | "REVIEW" | "DENY",
     authenticationStatus: monitorOnly ? "none" : needsReview ? "manual_review" : decision === "CHALLENGE" ? "research_3ds" : String(result.authentication_status),
-    reasons: [...(Array.isArray(risk.reasons) ? risk.reasons.map(String).slice(0,20) : []), ...(needsReview ? ["challenge_requires_review"] : [])],
+    reasons: [...(Array.isArray(risk.reasons) ? risk.reasons.map(String).slice(0, factorLimit) : []), ...(needsReview ? ["challenge_requires_review"] : [])],
     features,
     entities,
     riskFactors,
-    gnnFactors: Array.isArray(gnn.factors) ? gnn.factors.slice(0, 20) : [],
+    gnnFactors: Array.isArray(gnn.factors) ? gnn.factors.slice(0, factorLimit) : [],
     inferenceMs,
     graphNeighbors
   };
@@ -1390,6 +1412,13 @@ function fraudAssessmentStatement(
       ...(priorQrCheckout ? [priorQrCheckout] : [])
     );
 }
+
+const adminRiskSource = `SELECT assessment.*, orders.status AS order_status, orders.payment_status,
+  orders.payment_method, orders.payment_provider, orders.total_amount, orders.created_at AS order_created_at,
+  users.full_name AS customer_name, users.email AS customer_email
+FROM fraud_assessments AS assessment
+JOIN orders ON orders.id = assessment.order_id
+JOIN users ON users.id = orders.user_id`;
 
 const pendingBasketQuery = `SELECT o.id FROM orders o
     JOIN fraud_assessments f ON f.order_id = o.id
@@ -1690,18 +1719,21 @@ async function createOrder(
   totalAmount += shippingFee;
   if (!Number.isSafeInteger(totalAmount)) fail(422, "Tổng tiền vượt giới hạn hỗ trợ.");
 
+  const checkoutId = await hmacHex(`checkout:${checkoutKey}`, env.SECRET_KEY);
+  const offlinePayment = isOfflinePayment(requestedPaymentMethod);
+  // Keep denials binding across retries with the same checkout key.
+  async function rejectDeniedRetry() {
+    if (offlinePayment && await env.DB.prepare("SELECT 1 FROM fraud_denials WHERE checkout_id=?").bind(checkoutId).first()) {
+      fail(403, "Giao dịch không thể tiếp tục theo chính sách bảo mật.");
+    }
+  }
+  await rejectDeniedRetry();
+  // Evaluation errors propagate as 503 before any stock reservation or order write.
   const fraudAssessment = await evaluateAdaptiveRisk(
-    request,
-    env,
-    user,
-    totalAmount,
-    shippingAddress,
-    recipientPhone,
-    requestedPaymentMethod,
-    await hmacHex(`checkout:${checkoutKey}`, env.SECRET_KEY),
-    normalizedItems.map(item => item.product_id)
+    request, env, user, totalAmount, shippingAddress, recipientPhone, requestedPaymentMethod,
+    checkoutId, normalizedItems.map(item => item.product_id)
   );
-  const blockCritical = channel === "VNPAYQR" || isDevCod(request, requestedPaymentMethod);
+  const blockCritical = channel === "VNPAYQR";
   if (fraudAssessment.adaptiveDecision === "DENY" || (blockCritical && fraudAssessment.riskLevel === "critical")) {
     await env.DB.prepare(`INSERT OR REPLACE INTO fraud_denials (
         checkout_id, user_id, gnn_probability, gnn_model_version, gnn_status,
@@ -1709,7 +1741,7 @@ async function createOrder(
         risk_factors_json, gnn_factors_json, inference_ms, graph_neighbors, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'DENY', ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(
-        await hmacHex(`checkout:${checkoutKey}`, env.SECRET_KEY),
+        checkoutId,
         user.id,
         fraudAssessment.gnnProbability,
         fraudAssessment.gnnModelVersion,
@@ -1820,8 +1852,10 @@ async function createOrder(
             )
             AND p.stock >= CAST(json_extract(check_item.value, '$.quantity') AS INTEGER)
         ) = (SELECT COUNT(*) FROM json_each(?))
-        AND NOT EXISTS (${pendingBasketQuery})`)
-      .bind(reservationJson, reservationJson, reservationJson, ...basketParams),
+        AND NOT EXISTS (${pendingBasketQuery})
+        AND NOT EXISTS (SELECT 1 FROM fraud_denials WHERE checkout_id=?)`)
+      .bind(reservationJson, reservationJson, reservationJson, ...basketParams,
+        offlinePayment ? checkoutId : null),
     orderInsert,
     initialStatusHistoryInsert(env, checkoutKey, user, now)
   ];
@@ -1838,7 +1872,7 @@ async function createOrder(
       SELECT id,?,1 FROM orders WHERE checkout_key=?`).bind(now,checkoutKey));
   }
 
-  statements.push(fraudAssessmentStatement(env, checkoutKey, await hmacHex(`checkout:${checkoutKey}`, env.SECRET_KEY), fraudAssessment, now));
+  statements.push(fraudAssessmentStatement(env, checkoutKey, checkoutId, fraudAssessment, now));
 
   let results: D1Result[];
   try {
@@ -1852,6 +1886,7 @@ async function createOrder(
     return replayPrevious(raced);
   }
   if (Number(results[0].meta.changes) !== normalizedItems.length) {
+    await rejectDeniedRetry();
     const pending = await findPendingBasket();
     if (pending) return { resume_required: true, order_id: pending.id };
     fail(409, "Tồn kho hoặc giá sản phẩm vừa thay đổi. Vui lòng kiểm tra giỏ hàng và thử lại.");
@@ -1950,25 +1985,48 @@ async function researchAuthentication(request: Request, env: Env, order: OrderRo
   const session = await hmacHex("research-session:" + request.headers.get("Authorization"),env.SECRET_KEY);
   const pending = (attempt: string) => json({status:"research_pending",attempt_id:attempt,order_id:id,amount:order.total_amount});
   const now = Date.now();
+  // A saved Stripe method is reusable. Bind each explicit selection to one short-lived,
+  // single-use reference, still protected by card_research_single_method.
+  const selectionMac = (nonce:string) => hmacHex(
+    JSON.stringify(["local-card-selection",id,session,body.saved_card_id,nonce]),env.SECRET_KEY);
   const finish = `UPDATE stripe_card_orders SET research_completed_at=? WHERE order_id=? AND research_only=1
     AND intent_id IS NULL AND research_completed_at IS NULL
     AND EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND payment_status='unpaid')`;
   if (action === "prepare") {
     const active = await env.DB.prepare("SELECT attempt_id FROM card_research_attempts WHERE order_id=? AND session_digest=? AND outcome='pending' AND started_at>?")
       .bind(id,session,now-300000).first<{attempt_id:string}>();
-    return active ? pending(active.attempt_id) : json({status:"research_card_required"});
+    if (active) return pending(active.attempt_id);
+    if (body.saved_card_id !== undefined && sandboxWalletEnabled(request,env)) {
+      if (typeof body.saved_card_id !== "string" || !/^[a-f0-9-]{36}$/.test(body.saved_card_id))
+        fail(422,"Lựa chọn thẻ không hợp lệ.");
+      const nonce = now+"."+crypto.randomUUID();
+      return json({status:"research_card_required", selection:nonce+"."+await selectionMac(nonce)});
+    }
+    return json({status:"research_card_required"});
   }
   if (action === "research-start") {
-    const pm = body.payment_method_id;
-    if (typeof pm !== "string" || !/^pm_[A-Za-z0-9]+$/.test(pm) || !env.STRIPE_SECRET_KEY?.startsWith("sk_test_"))
-      fail(422,"Vui lòng nhập lại thẻ thử nghiệm.");
-    const provider = await fetch("https://api.stripe.com/v1/payment_methods/" + pm, {
-      headers:{Authorization:"Bearer " + env.STRIPE_SECRET_KEY}, signal:AbortSignal.timeout(12000)
-    });
-    if (!provider.ok) fail(422,"Không thể xác minh thẻ thử nghiệm.");
-    const method = await provider.json() as {id:string; type:string; livemode:boolean; created:number};
-    if (method.id !== pm || method.type !== "card" || method.livemode !== false || !(method.created*1000 > now-300000))
-      fail(422,"Vui lòng nhập lại thẻ thử nghiệm.");
+    let pm: string;
+    if (body.saved_card_id !== undefined) {
+      if (!sandboxWalletEnabled(request,env) || body.payment_method_id !== undefined) fail(422,"Lựa chọn thẻ không hợp lệ.");
+      const ticket = typeof body.selection === "string" && /^(\d{13}\.[a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(body.selection);
+      if (!ticket || Number(ticket[1].slice(0,13)) <= now-300000 || ticket[2] !== await selectionMac(ticket[1]))
+        fail(409,"Phiên chọn thẻ đã hết hạn hoặc không hợp lệ. Vui lòng chọn lại thẻ.");
+      const method = await savedMethod(env,order.user_id,body.saved_card_id);
+      pm = "saved:"+method+":"+ticket[1];
+    } else {
+      const input = body.payment_method_id;
+      if (typeof input !== "string" || !/^pm_[A-Za-z0-9]+$/.test(input) || !env.STRIPE_SECRET_KEY?.startsWith("sk_test_"))
+        fail(422,"Vui lòng nhập lại thẻ thử nghiệm.");
+      const provider = await fetch("https://api.stripe.com/v1/payment_methods/" + input, {
+        headers:{Authorization:"Bearer " + env.STRIPE_SECRET_KEY}, signal:AbortSignal.timeout(12000)
+      });
+      if (!provider.ok) fail(422,"Không thể xác minh thẻ thử nghiệm.");
+      const method = await provider.json() as {id:string; type:string; livemode:boolean; created:number; customer?:string|null};
+      if (method.id !== input || method.type !== "card" || method.livemode !== false || !(method.created*1000 > now-300000) ||
+          (sandboxWalletEnabled(request,env) && method.customer))
+        fail(422,"Vui lòng nhập lại thẻ thử nghiệm.");
+      pm = input;
+    }
     const attempt = crypto.randomUUID();
     const rows = await env.DB.batch([
       env.DB.prepare("UPDATE card_research_attempts SET outcome='expired' WHERE order_id=? AND outcome='pending' AND started_at<=?").bind(id,now-300000),
@@ -2003,6 +2061,10 @@ async function cardCheckout(request: Request, env: Env, action: string) {
 
   const body = await readJson(request, 1024);
   const accepted = action === "research" ? ["order_id","attempt_id","code"] : ["order_id","payment_method_id"];
+  if (sandboxWalletEnabled(request,env)) {
+    if (action==="prepare") accepted.push("saved_card_id");
+    if (action==="research-start") accepted.push("saved_card_id","selection");
+  }
   if (Object.keys(body).some(k => !accepted.includes(k))) fail(422, "Dữ liệu thanh toán không hợp lệ.");
   const id = integer(body.order_id, 1, Number.MAX_SAFE_INTEGER, "order_id");
   const order = await env.DB.prepare("SELECT * FROM orders WHERE id=? AND user_id=?").bind(id, user.id).first<OrderRow>();
@@ -3199,7 +3261,30 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   const method = request.method.toUpperCase();
 
   if (path === "/health" && method === "GET") return json({ status: "ok" });
-  if (path === "/api/payments/card/status" && method === "GET") return json({enabled: cardEnabled(env) || researchCardMode(request,env), research: researchCardMode(request,env), publishable_key: cardEnabled(env) ? env.STRIPE_PUBLISHABLE_KEY : undefined});
+  const wallet = /^\/api\/account\/cards(?:\/(setup|sync|cancel|default|remove))?$/.exec(path);
+  if (wallet) {
+    if (!sandboxWalletEnabled(request,env)) fail(404,"Không tìm thấy chức năng này.");
+    const action = wallet[1] || "list";
+    if (method !== (action==="list" ? "GET" : "POST")) fail(405,"Phương thức không hợp lệ.");
+    const user = await authenticate(request,env);
+    await checkRateLimit(request,env,"wallet:"+action,String(user.id),
+      action==="setup" ? [24,8] : [120,60],"Vui lòng chờ trước khi thử lại.");
+    let body: Record<string,unknown> = {};
+    if (method==="POST") {
+      try { body=await readJson(request,4096); }
+      catch (err) {
+        if (err instanceof ApiError && err.status===400) throw new WalletError(400,"BAD_INPUT","Dữ liệu biểu mẫu không hợp lệ.");
+        throw err;
+      }
+    }
+    return json(await walletRequest(env,user,action,body,checkoutPostalRule,checkoutStateRequired));
+  }
+  if (path === "/api/payments/card/status" && method === "GET") return json({
+    enabled: cardEnabled(env) || researchCardMode(request,env),
+    research: researchCardMode(request,env),
+    wallet_enabled: sandboxWalletEnabled(request,env),
+    publishable_key: cardEnabled(env) ? env.STRIPE_PUBLISHABLE_KEY : undefined
+  });
   if (path === "/api/payments/card/webhook" && method === "POST") {
     if (!cardEnabled(env)) fail(503, "Stripe Sandbox chưa được cấu hình.");
     const payload = await request.text();
@@ -3819,21 +3904,9 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
   if (path === "/api/admin/fraud-assessments" && method === "GET") {
     const admin = await requireAdmin(request, env);
     await checkAdminRateLimit(request, env, admin, false);
-    const result = await env.DB.prepare(`SELECT
-        assessment.order_id, assessment.checkout_id, assessment.gnn_probability, assessment.gnn_model_version,
-        assessment.gnn_status, assessment.risk_score, assessment.risk_level,
-        assessment.adaptive_decision, assessment.enforcement_action, assessment.authentication_status,
-        assessment.authentication_method, assessment.review_status, assessment.reviewed_at,
-        assessment.reasons_json, assessment.risk_factors_json, assessment.gnn_factors_json,
-        assessment.features_json, assessment.entities_json, assessment.inference_ms,
-        assessment.graph_neighbors, assessment.created_at,
-        orders.status AS order_status, orders.payment_status, orders.payment_method,
-        users.full_name AS customer_name, users.email AS customer_email
-      FROM fraud_assessments AS assessment
-      JOIN orders ON orders.id = assessment.order_id
-      JOIN users ON users.id = orders.user_id
-      ORDER BY CASE assessment.adaptive_decision
-        WHEN 'REVIEW' THEN 0 WHEN 'CHALLENGE' THEN 1 WHEN 'DENY' THEN 2 ELSE 3 END,
+    const result = await env.DB.prepare(`${adminRiskSource}
+      ORDER BY CASE WHEN assessment.review_status = 'pending' THEN 0
+        WHEN assessment.authentication_status = 'required' THEN 1 ELSE 2 END,
         assessment.created_at DESC
       LIMIT 100`).all();
     const denials = await env.DB.prepare(`SELECT
@@ -3939,13 +4012,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     const admin = await requireAdmin(request, env);
     await checkAdminRateLimit(request, env, admin, false);
     const orderId = integer(Number(adminFraudAssessment[1]), 1, Number.MAX_SAFE_INTEGER, "order_id");
-    const assessment = await env.DB.prepare(`SELECT assessment.*, orders.status AS order_status,
-        orders.payment_status, orders.total_amount, orders.created_at AS order_created_at,
-        users.full_name AS customer_name, users.email AS customer_email
-      FROM fraud_assessments AS assessment
-      JOIN orders ON orders.id = assessment.order_id
-      JOIN users ON users.id = orders.user_id
-      WHERE assessment.order_id = ?`).bind(orderId).first<Record<string, unknown>>();
+    const assessment = await env.DB.prepare(`${adminRiskSource} WHERE assessment.order_id = ?`).bind(orderId).first<Record<string, unknown>>();
     if (!assessment) fail(404, "Không tìm thấy đánh giá rủi ro.");
     return json({
       ...assessment,
@@ -4186,6 +4253,7 @@ export default {
       headers.set("Cache-Control", "no-store");
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
+      if (error instanceof WalletError) return json({detail:error.message,code:error.code,field:error.field},error.status,cors);
       const status = error instanceof ApiError ? error.status : error instanceof StripeUnavailable ? 502 : 500;
       const detail = error instanceof ApiError || error instanceof StripeUnavailable ? error.message : "Lỗi máy chủ nội bộ.";
       if (status >= 500) {

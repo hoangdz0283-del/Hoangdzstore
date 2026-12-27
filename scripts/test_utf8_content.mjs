@@ -21,10 +21,11 @@ const mojibakeMarkers = [
 const sourceFiles = [
     "index.html", "product.html", "admin.html", "_headers",
     "js/app.js", "js/product-page.js", "js/admin.js",
-    "js/stripe-card.js",
+    "js/stripe-card.js", "js/saved-cards.js",
     "css/style.css", "css/admin.css", "data/products.json",
     "workers/worker.ts", "workers/chatbot-faq.ts", "functions/_middleware.js",
     "workers/migrations/0008_fraud_assessments.sql",
+    "js/cart-feedback.js", "workers/saved-cards.ts", "workers/migrations/0021_saved_cards.sql",
 ];
 const htmlFiles = ["index.html", "product.html", "admin.html"];
 const files = [

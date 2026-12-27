@@ -1,24 +1,312 @@
-.admin-layout { margin: 0; min-height: 100vh; background: #f4f7fb; display: grid; grid-template-columns: 240px 1fr; }
-.admin-sidebar { background: #111827; color: #fff; padding: 24px 16px; display: flex; flex-direction: column; }
-.admin-brand { color: #fff; font-size: 20px; font-weight: 800; text-decoration: none; margin-bottom: 32px; }
-.admin-sidebar nav { display: grid; gap: 8px; }
-.admin-sidebar nav button, .admin-sidebar-logout { border: 0; border-radius: 8px; background: transparent; color: #d1d5db; padding: 12px; text-align: left; cursor: pointer; }
-.admin-sidebar nav button.active, .admin-sidebar nav button:hover { background: #2563eb; color: #fff; }
-.admin-sidebar-logout { margin-top: auto; border-top: 1px solid #374151; border-radius: 0; }
-.admin-main { min-width: 0; }
-.admin-topbar { height: 72px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
-.admin-topbar div { display: grid; }.admin-topbar span { color: #6b7280; }.admin-topbar a { color: #2563eb; text-decoration: none; }
-.admin-login-view { min-height: calc(100vh - 72px); display: grid; place-items: center; }
-.admin-login-card { width: min(420px, calc(100% - 32px)); background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 32px; display: grid; gap: 16px; }
-.admin-login-card label { display: grid; gap: 8px; }.admin-login-card input { border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; }
-#admin-login-error { color: #dc2626; min-height: 20px; }.admin-app { padding: 24px 32px; }.admin-panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; }
-.admin-stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }.admin-stat-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; display: grid; gap: 6px; }.admin-stat-card strong { font-size: 28px; }
-.admin-panel-heading { display: flex; align-items: center; justify-content: space-between; }.admin-panel-heading button { border: 1px solid #d1d5db; background: #fff; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
-.admin-table-wrap { overflow-x: auto; }.admin-table-wrap table { width: 100%; border-collapse: collapse; }.admin-table-wrap th, .admin-table-wrap td { border-bottom: 1px solid #e5e7eb; padding: 12px; text-align: left; }.admin-empty { color: #6b7280; }
-#admin-product-form, #admin-customer-detail form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
-#admin-product-form h3, #admin-product-form button, #admin-customer-detail form button { grid-column: 1 / -1; }
-#admin-product-form label, #admin-customer-detail form label { display: grid; gap: 6px; }
-#admin-product-form input, #admin-product-form textarea, #admin-customer-detail form input { min-width: 0; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; }
-#admin-order-detail, #admin-customer-detail, #admin-fraud-detail { margin-top: 20px; }
-#admin-fraud-detail pre { overflow: auto; max-height: 320px; }
-@media (max-width: 900px) { .admin-layout { grid-template-columns: 1fr; }.admin-sidebar { position: static; }.admin-sidebar nav { grid-template-columns: repeat(2, 1fr); }.admin-sidebar-logout { margin-top: 16px; }.admin-stat-grid { grid-template-columns: repeat(2, 1fr); }.admin-app { padding: 16px; } }
+/* Cỡ chữ theo vai trò trên trang quản trị, tôn trọng cỡ chữ gốc của trình duyệt. */
+.hdz-admin{
+ --ha-ink:#142842;--ha-sub:#52657c;--ha-muted:#63768b;--ha-line:#e0e7ef;--ha-blue:#155cd8;--ha-border:#ccd6e4;
+ --ha-white:#fff;--ha-bg:#f3f6fb;--ha-focus:#4287ef;--ha-error:#b4253d;
+ --ha-font:"Segoe UI",Arial,Helvetica,sans-serif;--ha-r:10px;
+ --ha-title:1.625rem;
+ --ha-section:1.25rem;
+ --ha-input:1rem;
+ --ha-body:.9375rem;
+ --ha-label:.875rem;
+}
+.hdz-admin :is(.ha-btn,.ha-select,.ha-badge,.ha-actions,.ha-table,.ha-input,.ha-panel,.ha-detail){box-sizing:border-box;font-family:var(--ha-font)}
+.hdz-admin .ha-btn{
+ appearance:none;margin:0;display:inline-flex;align-items:center;justify-content:center;
+ flex:none;gap:7px;min-width:44px;min-height:44px;height:auto;max-width:100%;width:auto;
+ padding:10px 14px;border-radius:var(--ha-r);border:1px solid transparent;
+ text-align:center;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-decoration:none;
+ line-height:1.4;font-size:var(--ha-body);font-weight:600;letter-spacing:0;
+ box-shadow:0 1px 2px #1e35450b;cursor:pointer;vertical-align:middle;
+ transition:background-color .14s,border-color .14s,box-shadow .14s,transform .14s;
+}
+.hdz-admin .ha-btn svg,.hdz-admin .ha-icon{width:18px;height:18px;display:block;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.hdz-admin .ha-btn svg *{pointer-events:none}
+.hdz-admin .ha-btn--plain{background:#fff;color:#23456c;border-color:#cbd7e6}
+.hdz-admin .ha-btn--primary{background:#155cd8;border-color:#1357cd;color:white;box-shadow:0 2px 3px #175cce1c}
+.hdz-admin .ha-btn--positive{background:#087652;border-color:#08714f;color:white;box-shadow:0 2px 3px #07614c17}
+.hdz-admin .ha-btn--danger{background:#fff6f6;color:var(--ha-error);border-color:#f1b9c3}
+.hdz-admin .ha-btn--danger-solid{background:#b42336;color:white;border-color:#b42336}
+.hdz-admin .ha-btn--icon{padding:9px;min-width:44px;min-height:44px}
+.hdz-admin .ha-btn:focus-visible,.hdz-admin .ha-select:focus-visible,.hdz-admin .ha-input:focus-visible,.hdz-admin .ha-detail summary:focus-visible{outline:3px solid var(--ha-focus);outline-offset:3px}
+.hdz-admin .ha-btn:not(:disabled):not([aria-disabled=true]):active{transform:translateY(1px);box-shadow:none}
+@media (hover:hover){
+ .hdz-admin .ha-btn--plain:enabled:hover,.hdz-admin a.ha-btn--plain:hover{background:#f0f6ff;color:#104fb9;border-color:#87afe8}
+ .hdz-admin .ha-btn--primary:enabled:hover{background:#104ab3;border-color:#104ab3}
+ .hdz-admin .ha-btn--positive:enabled:hover{background:#035c40;border-color:#035c40}
+ .hdz-admin .ha-btn--danger:enabled:hover{background:#ffe9ec;border-color:#e4808d}
+ .hdz-admin .ha-btn--danger-solid:enabled:hover{background:#981a2b}
+}
+.hdz-admin .ha-btn:is(:disabled,[aria-disabled=true]),.hdz-admin .ha-select:disabled{cursor:not-allowed;background:#f0f3f7;border-color:#dde4ec;box-shadow:none;color:#586b82;opacity:1}
+.hdz-admin .ha-btn[aria-busy=true]{cursor:progress}
+.hdz-admin .ha-btn[aria-busy=true] svg{display:none}
+.hdz-admin .ha-btn[aria-busy=true]::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:ha-spin .8s linear infinite}
+@keyframes ha-spin{to{transform:rotate(360deg)}}
+.hdz-admin .ha-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;min-width:0;max-width:100%}
+.hdz-admin .ha-select,.hdz-admin .ha-input{
+ min-width:0;min-height:44px;border:1px solid var(--ha-border);border-radius:var(--ha-r);
+ padding:10px 12px;line-height:1.4;font-size:var(--ha-input);font-weight:400;max-width:100%;
+ color:var(--ha-ink);background-color:white;margin:0;
+}
+.hdz-admin .ha-select{
+ --ha-color:#334b69;--ha-surface:#fff;--ha-stroke:#cbd7e6;
+ appearance:none;padding:10px 34px 10px 13px;background-color:var(--ha-surface);
+ background-image:linear-gradient(45deg,transparent 48%,currentColor 51%),linear-gradient(135deg,currentColor 49%,transparent 52%);
+ background-size:5px 5px,5px 5px;background-position:right 18px center,right 13px center;background-repeat:no-repeat;
+ color:var(--ha-color);border-color:var(--ha-stroke);cursor:pointer;box-shadow:0 1px 1px #13345105;
+}
+.hdz-admin .ha-select:enabled:hover{border-color:var(--ha-color)}
+.hdz-admin .ha-select option{color:var(--ha-ink);background:white;font-weight:400}
+.hdz-admin .ha-select option:disabled{color:#738499}
+.hdz-admin .ha-badge{
+ display:inline-flex;gap:7px;align-items:center;max-width:100%;padding:5px 10px;vertical-align:middle;
+ color:var(--ha-color,#465b76);background:var(--ha-surface,#eef2f7);border-radius:999px;
+ font-size:var(--ha-label);line-height:1.45;font-weight:600;white-space:normal;
+}
+.hdz-admin .ha-badge::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+.hdz-admin [data-ha-tone=ok]{--ha-surface:#e4f8ef;--ha-color:#09674b;--ha-stroke:#b2e6ce}
+.hdz-admin [data-ha-tone=info]{--ha-surface:#edf4ff;--ha-color:#124fae;--ha-stroke:#c6dcfb}
+.hdz-admin [data-ha-tone=wait]{--ha-surface:#fff6df;--ha-color:#895004;--ha-stroke:#f0d39a}
+.hdz-admin [data-ha-tone=bad]{--ha-surface:#ffedf0;--ha-color:#aa2034;--ha-stroke:#f7c3cd}
+.hdz-admin [data-ha-tone=neutral]{--ha-surface:#f1f4f9;--ha-color:#435973;--ha-stroke:#d5deeb}
+.hdz-admin .ha-select[data-ha-group=order][data-ha-tone=wait]{--ha-surface:#edf4ff;--ha-color:#124fae;--ha-stroke:#c6dcfb}
+.hdz-admin .ha-select[data-ha-group]{font-weight:500}
+.hdz-admin .ha-panel{border:1px solid var(--ha-line);border-radius:17px;background:white;box-shadow:0 3px 9px #19385905,0 1px 2px #19385904;min-width:0}
+.hdz-admin .ha-table-wrap{container:ha-list / inline-size;min-width:0}
+.hdz-admin .ha-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:var(--ha-body);line-height:1.5;text-align:left;color:var(--ha-ink)}
+.hdz-admin .ha-table :is(th,td){background:transparent;border:none;border-top:1px solid #e6ebf2;padding:17px 10px;vertical-align:middle;text-align:left;overflow-wrap:anywhere}
+.hdz-admin .ha-table th{padding-block:12px;background:#f6f8fc;color:#4d6077;font-size:var(--ha-label);line-height:1.45;font-weight:600;white-space:normal}
+.hdz-admin .ha-table :is(th,td):first-child{padding-left:22px}
+.hdz-admin .ha-table :is(th,td):last-child{padding-right:22px;text-align:right}
+.hdz-admin .ha-table tbody tr:hover{background:#f8fbff}
+.hdz-admin .ha-table tbody tr:last-child td:first-child{border-bottom-left-radius:17px}
+.hdz-admin .ha-table tbody tr:last-child td:last-child{border-bottom-right-radius:17px}
+.hdz-admin .ha-table .ha-select{width:100%;max-width:222px}
+.hdz-admin .ha-table strong{font-weight:600;font-size:var(--ha-body);color:var(--ha-ink)}
+.hdz-admin .ha-table small{display:block;color:var(--ha-sub);margin-top:4px;font-size:var(--ha-label);line-height:1.45}
+.hdz-admin .ha-table .ha-cash{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.hdz-admin .ha-table .ha-identity{display:flex;align-items:center;gap:11px;min-width:0}
+.hdz-admin .ha-identity>div{min-width:0;overflow-wrap:anywhere}
+.hdz-admin .ha-order-icon{width:39px;height:39px;border-radius:12px;background:#f0f5fd;color:#3e639a;flex:none;display:grid;place-items:center}
+.hdz-admin .ha-order-icon svg{width:20px;height:20px}
+.hdz-admin .ha-table--orders col:nth-child(1){width:21%}
+.hdz-admin .ha-table--orders col:nth-child(2){width:15%}
+.hdz-admin .ha-table--orders col:nth-child(3){width:20%}
+.hdz-admin .ha-table--orders col:nth-child(4){width:18%}
+.hdz-admin .ha-table--review col:nth-child(1){width:20%}
+.hdz-admin .ha-table--review col:nth-child(2){width:15%}
+.hdz-admin .ha-table--review col:nth-child(3){width:29%}
+.hdz-admin .ha-table--review .ha-btn{padding-inline:12px}
+.hdz-admin .ha-detail{color:var(--ha-ink);overflow-wrap:anywhere}
+.hdz-admin .ha-detail summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;color:#2158ae;font-size:var(--ha-body);gap:8px}
+.hdz-admin .ha-detail summary::-webkit-details-marker{display:none}
+.hdz-admin .ha-detail[open] summary svg{transform:rotate(180deg)}
+@container ha-list (max-width:1090px){
+ .hdz-admin .ha-table :is(th,td){padding-inline:7px}
+ .hdz-admin .ha-table :is(th,td):first-child{padding-left:15px}
+ .hdz-admin .ha-table :is(th,td):last-child{padding-right:15px}
+ .hdz-admin .ha-table .ha-btn{padding-inline:10px;gap:6px}
+ .hdz-admin .ha-table .ha-order-icon{display:none}
+ .hdz-admin .ha-table .ha-actions{gap:8px}
+ .hdz-admin .ha-table--review col:nth-child(1){width:17%}
+ .hdz-admin .ha-table--review col:nth-child(2){width:15%}
+ .hdz-admin .ha-table--review col:nth-child(3){width:30%}
+ .hdz-admin .ha-table--orders col:nth-child(1){width:18%}
+ .hdz-admin .ha-table--orders col:nth-child(3){width:21%}
+ .hdz-admin .ha-table--orders col:nth-child(4){width:19%}
+}
+/* Trên màn hình hẹp, đặt tên trường vào data-ha-label của từng ô. */
+@container ha-list (max-width:940px){
+ .hdz-admin .ha-table,.hdz-admin .ha-table tbody{display:block;width:100%}
+ .hdz-admin .ha-table colgroup{display:none}
+ .hdz-admin .ha-table thead{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px}
+ .hdz-admin .ha-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 18px;align-items:center;border-top:1px solid var(--ha-line);padding:18px}
+ .hdz-admin .ha-table tbody tr td{padding:0!important;border:none;display:block;min-width:0}
+ .hdz-admin .ha-table .ha-order-icon{display:grid}
+ .hdz-admin .ha-table .ha-select{max-width:none}
+ .hdz-admin .ha-table td[data-ha-label]::before{display:block;content:attr(data-ha-label);font-size:var(--ha-label);line-height:1.45;font-weight:400;color:var(--ha-sub);margin-bottom:6px}
+ .hdz-admin .ha-table td:last-child,.hdz-admin .ha-table--review td:nth-child(3){grid-column:1/-1}
+ .hdz-admin .ha-table--orders td:nth-child(2),.hdz-admin .ha-table--review td:nth-child(2){text-align:right}
+ .hdz-admin .ha-table .ha-actions{gap:10px}
+ .hdz-admin .ha-table .ha-btn{padding-inline:15px}
+ .hdz-admin .ha-table .ha-cash{white-space:normal}
+}
+@container ha-list (max-width:510px){
+ .hdz-admin .ha-table tbody tr{gap:13px 10px;padding:16px}
+ .hdz-admin .ha-table .ha-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .hdz-admin .ha-table .ha-actions .ha-btn{padding-inline:7px;width:100%}
+ .hdz-admin .ha-table .ha-actions .ha-btn:first-child:nth-last-child(3),.hdz-admin .ha-table .ha-actions .ha-btn:only-child{grid-column:1/-1}
+ .hdz-admin .ha-table td:nth-child(3),.hdz-admin .ha-table--orders td:nth-child(4){grid-column:1/-1}
+ .hdz-admin .ha-table .ha-order-icon{display:none}
+}
+@container ha-list (max-width:315px){
+ .hdz-admin .ha-table tbody tr{padding-inline:12px}
+ .hdz-admin .ha-table .ha-actions .ha-btn{gap:5px;padding-inline:5px}
+ .hdz-admin .ha-table .ha-actions .ha-btn svg{width:16px;height:16px}
+}
+@container ha-list (max-width:345px){
+ .hdz-admin .ha-table .ha-actions,.hdz-admin .ha-secondary tbody tr{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.hdz-admin .ha-btn{transition:none}.hdz-admin .ha-btn[aria-busy=true]::before{animation:none}}
+@media(forced-colors:active){.hdz-admin .ha-select{appearance:auto;background-image:none}.hdz-admin .ha-btn{border:1px solid ButtonText}}
+.hdz-admin .ha-btn[hidden],.hdz-admin .ha-select[hidden],.hdz-admin .ha-actions[hidden],.hdz-admin .ha-table[hidden],.hdz-admin .ha-table tr[hidden],.hdz-admin .ha-table td[hidden]{display:none!important}
+
+/* Bố cục quản trị riêng, không áp dụng cho trang khách hàng. */
+.hdz-admin {margin:0;background:var(--ha-bg);font:400 var(--ha-body)/1.5 var(--ha-font);color:var(--ha-ink);min-height:100vh;--gutter:clamp(22px,2.4vw,46px)}
+.hdz-admin [hidden] {display:none!important}
+.hdz-admin :is(button,input,textarea,select) {font:inherit}
+.hdz-admin :is(a,button,summary):focus-visible {outline:3px solid var(--ha-focus);outline-offset:2px}
+.hdz-admin :is(h1,h2,h3,h4,strong) {font-weight:600;color:inherit}
+.hdz-admin .admin-sidebar {position:fixed;inset:0 auto 0 0;width:228px;z-index:5;display:flex;flex-direction:column;padding:26px 14px 17px;background:linear-gradient(164deg,#112b51,#0c2140 56%,#0b1c37);color:#e3ecfe;overflow-y:auto}
+.hdz-admin .admin-brand {display:flex;align-items:center;gap:11px;padding:2px 6px 36px;font-size:var(--ha-input);font-weight:600;color:#fff;text-decoration:none;letter-spacing:-.4px}
+.hdz-admin .admin-brand small {display:block;color:#c2d1e6;font-weight:400;letter-spacing:0}
+.hdz-admin .ha-logo {display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;background:linear-gradient(140deg,#478eff,#1754d1);box-shadow:inset 0 1px #ffffff40,0 4px 12px #05153647}
+.hdz-admin .ha-logo svg {width:26px;height:26px}
+.hdz-admin .admin-sidebar nav {display:grid;gap:8px}
+.hdz-admin .admin-sidebar nav::before {content:"Quản lý cửa hàng";color:#acc1dd;font-size:var(--ha-label);line-height:1.45;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:0 12px 6px}
+.hdz-admin .admin-sidebar button {display:flex;align-items:center;gap:10px;padding:12px;min-height:46px;background:none;border:0;border-radius:10px;color:inherit;text-align:left;cursor:pointer;font-size:var(--ha-body);font-weight:500;line-height:1.4}
+.hdz-admin .admin-sidebar button:hover {background:#ffffff17}
+.hdz-admin .admin-sidebar button.active {color:white;background:#1e60cd;box-shadow:inset 0 1px #ffffff29,0 3px 8px #061c3936}
+.hdz-admin .admin-sidebar-logout {margin-top:auto}
+.hdz-admin .admin-main {margin-left:228px;min-width:0}
+.hdz-admin .admin-topbar {display:flex;position:static;align-items:center;justify-content:space-between;gap:12px;min-height:70px;padding:12px var(--gutter);border-bottom:1px solid var(--ha-line);background:#fff}
+.hdz-admin .admin-topbar span {color:var(--ha-sub)}
+.hdz-admin .admin-topbar span::after {content:"›";margin:0 12px}
+.hdz-admin .admin-app {max-width:1550px;margin:auto;padding:30px var(--gutter)}
+.hdz-admin .admin-panel-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px}
+.hdz-admin :is(.admin-panel-heading h2,.admin-login-card h1) {font-size:var(--ha-title);letter-spacing:-.015em;line-height:1.28}
+.hdz-admin :is(h3,h4,.admin-stat-card strong) {font-size:var(--ha-section);line-height:1.35}
+.hdz-admin .admin-login-card .eyebrow {font-size:var(--ha-label);line-height:1.45;font-weight:600;letter-spacing:.04em}
+.hdz-admin :is(input,select,textarea,option) {min-width:0;font-size:var(--ha-input);line-height:1.4}
+.hdz-admin :is(small,.ha-match,.ha-pager,.admin-topbar,label,.admin-stat-card span,.ha-message) {font-size:var(--ha-label);line-height:1.45}
+.hdz-admin .admin-panel-heading p {color:var(--ha-sub);font-size:var(--ha-body);line-height:1.5;margin-top:7px}
+.hdz-admin .admin-stat-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));gap:16px}
+.hdz-admin :is(.admin-stat-card,.admin-login-card,#admin-product-form,#admin-customer-detail:not(:empty)) {padding:22px;border-radius:16px;background:#fff;border:1px solid var(--ha-line)}
+.hdz-admin .admin-stat-card span {color:var(--ha-sub)}
+.hdz-admin .admin-stat-card strong {display:block;margin-top:6px;overflow-wrap:anywhere}
+body.hdz-admin:has(#admin-app-view[hidden]) .admin-sidebar {display:none}
+body.hdz-admin:has(#admin-app-view[hidden]) .admin-main {margin-left:0}
+body.hdz-admin:has(#admin-app-view[hidden]) .admin-topbar {flex-wrap:wrap}
+.hdz-admin .admin-login-view {padding:var(--gutter)}
+.hdz-admin #admin-login-form input {font-size:var(--ha-input);line-height:1.4}
+.hdz-admin #admin-login-form input:focus-visible {outline:3px solid var(--ha-focus);outline-offset:2px}
+.hdz-admin #admin-login-error:empty {display:none}
+.hdz-admin .admin-login-card {max-width:420px;margin:5vh auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.hdz-admin #admin-product-form,.hdz-admin [data-customer-edit] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:16px;margin-bottom:24px;align-items:start}
+.hdz-admin #admin-product-form h3 {grid-column:1/-1}
+.hdz-admin form label {display:grid;gap:6px;min-width:0}
+.hdz-admin form label:has([type=checkbox]) {display:flex;align-items:center;min-height:44px}
+.hdz-admin form :is(input:not([type=checkbox]),textarea) {width:100%;padding:10px 12px;border:1px solid var(--ha-border);border-radius:9px;min-height:44px}
+.hdz-admin .ha-table thead th {border-top:0}
+.hdz-admin .ha-table th:first-child {border-top-left-radius:17px}
+.hdz-admin .ha-table th:last-child {border-top-right-radius:17px}
+.hdz-admin .ha-table td[colspan] {grid-column:1/-1;padding-block:28px;text-align:center}
+.hdz-admin .ha-table .ha-identity div div {margin-top:2px}
+.hdz-admin .ha-secondary td:last-child .ha-btn {margin:4px;max-width:calc(100% - 8px)}
+.hdz-admin .ha-secondary col:last-child {width:20%}
+.hdz-admin #admin-products-body td:last-child {text-align:left}
+.hdz-admin .ha-message {padding:12px 16px;background:#e6f5ef;color:#106741;border-radius:10px;margin-bottom:16px}
+.hdz-admin .ha-message.ha-error {background:#ffedf0}
+.hdz-admin :is(#admin-login-error,.ha-message) {overflow-wrap:anywhere}
+.hdz-admin :is(#admin-login-error,.ha-error),.hdz-admin .ha-table .ha-error {color:var(--ha-error)}
+.hdz-admin .admin-panel>h3,.hdz-admin #admin-customer-detail {margin:26px 0 14px}
+.hdz-admin:has(dialog[open]) {overflow:hidden}
+.hdz-admin dialog {margin:auto;padding:24px;width:min(680px,94vw);max-height:90dvh;color:var(--ha-ink);border:0;border-radius:18px;box-shadow:0 15px 75px #0a224039;overflow-wrap:anywhere}
+.hdz-admin dialog::backdrop {background:#0a1c3b80}
+.hdz-admin #admin-detail form {float:right;margin:0 0 8px 12px}
+.hdz-admin #admin-confirm {width:min(430px,94vw)}
+.hdz-admin #admin-confirm .ha-actions {margin-top:22px}
+.hdz-admin dialog h3 {margin:4px 0 17px}
+.hdz-admin dialog h4,.hdz-admin #admin-customer-detail h4 {border-top:1px solid var(--ha-line);padding-top:15px;margin:17px 0 8px}
+.hdz-admin :is(dialog,#admin-customer-detail) :is(p,li) {margin:6px 0;color:#374f69}
+.hdz-admin ul {padding-left:20px}
+.hdz-admin summary {cursor:pointer;color:#1552bc;min-height:44px;padding-block:10px}
+.hdz-admin pre {white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font:inherit;padding:10px;background:#f5f8fc}
+@container ha-list (max-width:940px) {
+    .hdz-admin .ha-secondary td:last-child {text-align:left}
+    .hdz-admin .ha-secondary td:last-child button {margin:4px}
+}
+@media(max-width:1120px){
+    .hdz-admin .admin-sidebar {position:static;width:auto;display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px var(--gutter)}
+    .hdz-admin .admin-brand {padding:0}
+    .hdz-admin .admin-sidebar nav {grid-row:2;grid-column:1/-1;grid-template-columns:repeat(5,auto)}
+    .hdz-admin .admin-sidebar nav::before {display:none}
+    .hdz-admin .admin-sidebar button {justify-content:center;padding:9px}
+    .hdz-admin .admin-main {margin:0}
+}
+@media(max-width:780px){
+    .hdz-admin {--ha-title:1.375rem}
+}
+@media(max-width:760px){
+    .hdz-admin {--gutter:14px}
+    .hdz-admin .admin-app {padding-block:20px}
+    .hdz-admin .admin-sidebar nav {grid-template-columns:repeat(2,1fr)}
+    .hdz-admin .admin-sidebar nav button:last-child {grid-column:1/-1}
+    .hdz-admin .admin-sidebar button {padding:6px;gap:6px}
+    .hdz-admin .admin-topbar {min-height:60px;padding-block:8px}
+    .hdz-admin .admin-topbar span {display:none}
+    .hdz-admin .admin-brand {gap:7px}
+    .hdz-admin .admin-panel-heading {margin-bottom:16px}
+    .hdz-admin dialog {padding:16px}
+}
+.hdz-admin .ha-filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,240px) auto;gap:12px;align-items:end;margin-bottom:16px}
+.hdz-admin .ha-filters label {display:grid;min-width:0;gap:6px;color:var(--ha-sub)}
+.hdz-admin .ha-filters :is(input,select) {width:100%;background-color:#fff;color:var(--ha-ink);border:1px solid var(--ha-border)}
+.hdz-admin .ha-match {color:var(--ha-sub);margin:0 0 12px}
+.hdz-admin .ha-table-wrap:has(.ha-table[hidden]) {display:none}
+.hdz-admin tbody[aria-busy=true] {opacity:.65}
+.hdz-admin .ha-table .ha-actions .ha-btn:disabled {color:#475a73}
+.hdz-admin #admin-product-form label:has([type=checkbox]) {align-self:end}
+@media(max-width:650px){
+    .hdz-admin .ha-filters {grid-template-columns:minmax(0,1fr) auto;gap:10px}
+    .hdz-admin .ha-filters label:first-child {grid-column:1/-1}
+    .hdz-admin .ha-filters .ha-btn {padding-inline:10px}
+    .hdz-admin .ha-filters .ha-select {padding-left:9px;padding-right:26px;appearance:auto;background-image:none}
+    .hdz-admin .admin-panel-heading {gap:10px}
+    .hdz-admin .admin-panel-heading p {display:none}
+    .hdz-admin .admin-panel-heading div {flex:1}
+    .hdz-admin .admin-sidebar nav {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .hdz-admin .admin-sidebar nav button {grid-column:span 2;min-height:44px;padding-inline:2px;text-align:center}
+    .hdz-admin .admin-sidebar nav button:last-child {grid-column:span 4}
+    .hdz-admin .admin-sidebar nav .ha-icon {display:none}
+}
+@container ha-list (max-width: 370px) {
+    .hdz-admin .ha-table:is(.ha-table--orders,.ha-table--review) tbody tr { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .hdz-admin .ha-table:is(.ha-table--orders,.ha-table--review) td:nth-child(2) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; text-align: left; }
+    .hdz-admin .ha-table td:nth-child(2)::before { margin: 0 auto 0 0; }
+    .hdz-admin .ha-table td:nth-child(2) small { margin: 0; }
+    .hdz-admin .ha-table td:last-child::before { text-align: left; }
+}
+
+/* Khi phóng to 200%, khung nhìn có thể chỉ còn 160px chiều ngang. */
+@media (max-width: 345px) {
+    .hdz-admin {--gutter:10px;overflow-wrap:anywhere}
+    .hdz-admin .admin-sidebar {grid-template-columns:minmax(0,1fr)}
+    .hdz-admin .admin-sidebar nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hdz-admin .admin-sidebar nav button {grid-column:auto}
+    .hdz-admin .admin-sidebar nav button:last-child {grid-column:1/-1}
+    .hdz-admin .ha-filters {grid-template-columns:minmax(0,1fr)}
+    .hdz-admin .admin-topbar {flex-wrap:wrap}
+    .hdz-admin :is(.admin-stat-card,.admin-login-card,#admin-product-form,#admin-customer-detail:not(:empty)) {padding:12px}
+    .hdz-admin #admin-detail form {float:none;margin:0 0 10px;text-align:right}
+}
+@media (max-width: 250px) {
+    .hdz-admin {--gutter:6px}
+    .hdz-admin .admin-sidebar nav {grid-template-columns:minmax(0,1fr)}
+    .hdz-admin .admin-brand {justify-content:center}
+    .hdz-admin .ha-table tbody tr {padding:12px 2px}
+    .hdz-admin .ha-table .ha-select {padding-inline:1px 14px;background-position:right 8px center,right 3px center}
+    .hdz-admin .ha-filters .ha-select {padding-inline:2px}
+    .hdz-admin .ha-btn {padding-inline:6px;gap:5px}
+    .hdz-admin .admin-panel-heading div {flex-basis:100%}
+    .hdz-admin dialog {padding:10px}
+}
+
+.hdz-admin .ha-pager {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin:16px 0;
+    color:#314966;
+}

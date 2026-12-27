@@ -102,6 +102,14 @@ async function createOrder(
 
 // SELF routes this URL to the isolated Worker and test D1.
 const devOrigin = "https://hoangdz-store-api-dev.hoangdz0283.workers.dev";
+const productionOrigin = "https://hoangdz-store-api.hoangdz0283.workers.dev";
+
+// Model rows created before the offline-payment exemption, without changing live data.
+async function legacyPendingReview(id: number) {
+  await env.DB.prepare(`UPDATE fraud_assessments SET enforcement_action=NULL,
+    authentication_method='manual_review',review_status='pending' WHERE order_id=? AND adaptive_decision='REVIEW'`)
+    .bind(id).run();
+}
 
 async function sendVnpayIpn(
   transaction: { txn_ref: string; amount: number },
@@ -147,6 +155,7 @@ beforeEach(async () => {
         fraudEvaluationPayloads.push(JSON.parse(init.body) as Record<string, unknown>);
       }
       return Response.json({
+        checkout_id: fraudEvaluationPayloads.at(-1)?.checkout_id,
         gnn: {
           probability: 0.1,
           version: "20261204T053748Z-5a1eb4a4",
@@ -199,7 +208,7 @@ describe("Cloudflare Worker API", () => {
     const token = await createAccessToken(1, secret);
     mockFraudDecision("CHALLENGE", "challenge", 30, "medium");
     await env.DB.prepare("UPDATE products SET stock = 12 WHERE id = 10").run();
-    const challenge = await createOrder(token, "risk-challenge-0001", 1);
+    const challenge = await createOrder(token, "risk-challenge-0001", 1, "VNBANK");
     expect(challenge.status).toBe(201);
     const challengedOrder = await json(challenge);
     expect(challengedOrder).not.toHaveProperty("adaptive_decision");
@@ -213,10 +222,10 @@ describe("Cloudflare Worker API", () => {
     });
 
     mockFraudDecision("REVIEW", "manual_review", 60, "high");
-    const duplicate = await createOrder(token, "risk-duplicate-0001", 1, "VNBANK");
+    const duplicate = await createOrder(token, "risk-duplicate-0001", 1, "cod");
     expect(duplicate.status).toBe(409);
     expect(await json(duplicate)).toMatchObject({ resume_required: true, order_id: challengedOrder.order_id });
-    const review = await createOrder(token, "risk-review-00001", 2);
+    const review = await createOrder(token, "risk-review-00001", 2, "INTCARD");
     expect(review.status).toBe(201);
     const reviewOrder = await json(review);
     const reviewState = await env.DB.prepare(`SELECT authentication_status, review_status
@@ -239,9 +248,9 @@ describe("Cloudflare Worker API", () => {
     const old = await json(await createOrder(token, "velocity-old-order", 1));
     await env.DB.prepare("UPDATE orders SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-70 minutes') WHERE id = ?")
       .bind(old.order_id).run();
-    expect((await createOrder(token, "velocity-new-order", 1)).status).toBe(201);
+    expect((await createOrder(token, "velocity-new-order", 2)).status).toBe(201);
     expect(fraudEvaluationPayloads.at(-1)?.features).toMatchObject({recent_transactions: 0, previous_transactions: 1});
-    expect((await createOrder(token, "velocity-next-order", 1)).status).toBe(201);
+    expect((await createOrder(token, "velocity-next-order", 3)).status).toBe(201);
     expect(fraudEvaluationPayloads.at(-1)?.features).toMatchObject({recent_transactions: 1, previous_transactions: 2});
   });
 
@@ -692,6 +701,7 @@ describe("Cloudflare Worker API", () => {
     const approvedResponse = await createOrder(adminToken, "admin-review-approved-001", 1);
     expect(approvedResponse.status).toBe(201);
     const approvedOrderId = (await json(approvedResponse)).order_id as number;
+    await legacyPendingReview(approvedOrderId);
     await env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = 1").run();
 
     const detail = await request(`/api/admin/fraud-assessments/${approvedOrderId}`, {}, adminToken);
@@ -711,9 +721,10 @@ describe("Cloudflare Worker API", () => {
     expect(approve.status).toBe(200);
     expect((await json(approve)).review_status).toBe("approved");
 
-    const rejectedResponse = await createOrder(adminToken, "admin-review-rejected-01", 1);
+    const rejectedResponse = await createOrder(adminToken, "admin-review-rejected-01", 1, "bank_transfer");
     expect(rejectedResponse.status).toBe(201);
     const rejectedOrderId = (await json(rejectedResponse)).order_id as number;
+    await legacyPendingReview(rejectedOrderId);
     const reject = await request(`/api/admin/fraud-assessments/${rejectedOrderId}/review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1248,6 +1259,8 @@ describe("Cloudflare Worker API", () => {
       });
       expect(result.virtual_tracking_code).toMatch(/^HDZ-[A-F0-9]{32}$/);
       trackingCodes.add(result.virtual_tracking_code as string);
+      // Finish processing before placing another order for the same basket.
+      await env.DB.prepare("UPDATE orders SET status='confirmed' WHERE id=?").bind(result.order_id).run();
     }
     expect(trackingCodes.size).toBe(methods.length);
 
@@ -2567,17 +2580,206 @@ describe("Cloudflare Worker API", () => {
     expect((await status("cancelled")).status).toBe(200);
   });
 
-  it.each(["DENY","REVIEW"] as const)("blocks DEV COD %s or critical risk", async decision => {
-    mockFraudDecision(decision, decision === "DENY" ? "deny" : "manual_review", 90, decision === "DENY" ? "high" : "critical");
-    expect((await createOrder(await createAccessToken(1, secret),"cod-block-001",1,"cod",undefined,devOrigin)).status).toBe(403);
+  it("uses the original REVIEW even when its level is critical on DEV COD", async () => {
+    mockFraudDecision("REVIEW", "manual_review", 90, "critical");
+    const token = await createAccessToken(1, secret);
+    const order = await json(await createOrder(token,"cod-critical-001",1,"cod",undefined,devOrigin));
+    expect(await json(await request("/api/orders/"+order.order_id, {}, token))).toMatchObject({
+      checkout_gate:"ready", checkout_review_status:"not_required", payment_status:"unpaid"
+    });
   });
 
-  it("fails closed when DEV COD cannot get an assessment", async () => {
-    vi.stubGlobal("fetch", async () => new Response(null,{status:503}));
-    expect((await createOrder(await createAccessToken(1, secret),"cod-offline-001",1,"cod",undefined,devOrigin)).status).toBe(503);
-    vi.stubGlobal("fetch", async () => Response.json({gnn:{status:"unavailable"},risk:{},adaptive_decision:"REVIEW"}));
-    expect((await createOrder(await createAccessToken(1, secret),"cod-no-graph-001",1,"cod",undefined,devOrigin)).status).toBe(503);
-    expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first()).toEqual({total:0});
+  describe.each(["cod", "bank_transfer"])("offline checkout %s with production origins in SELF", method => {
+    const submit = (token: string, key = "offline-payment-001") =>
+      createOrder(token, key, 1, method, {}, productionOrigin);
+    const stock = () => env.DB.prepare("SELECT stock FROM products WHERE id=10").first("stock");
+    const count = () => env.DB.prepare("SELECT count(*) FROM orders").first("count(*)");
+
+    it.each(["ALLOW","CHALLENGE","REVIEW","DENY"] as const)("preserves %s and enforces it separately", async decision => {
+      const token = await createAccessToken(1,secret);
+      const level = {ALLOW:"low", CHALLENGE:"medium", REVIEW:"high", DENY:"critical"} as const;
+      const score = {ALLOW:4, CHALLENGE:29, REVIEW:66, DENY:96}[decision];
+      mockFraudDecision(decision, {ALLOW:"none",CHALLENGE:"challenge",REVIEW:"manual_review",DENY:"deny"}[decision], score, level[decision]);
+      fraudDecision.risk.factors = [{code:"new_account",points:10}];
+      fraudDecision.risk.reasons = ["new_account"];
+      const response = await submit(token);
+      expect(fraudEvaluationPayloads).toMatchObject([{payment_method:method}]);
+      const expected = {adaptive_decision:decision, risk_score:score, risk_level:level[decision],
+        gnn_probability:0.1, risk_factors_json:JSON.stringify(fraudDecision.risk.factors), reasons_json:'["new_account"]'};
+      if (decision === "DENY") {
+        expect(response.status).toBe(403);
+        expect(await env.DB.prepare("SELECT * FROM fraud_denials").first()).toMatchObject(expected);
+        vi.stubGlobal("fetch",async () => new Response(null,{status:503}));
+        expect((await submit(token)).status).toBe(403);
+        expect(await count()).toBe(0);
+        expect(await stock()).toBe(3);
+        return;
+      }
+      expect(response.status).toBe(201);
+      const order = await json(response);
+      expect(order).toMatchObject({payment_status:"unpaid",checkout_review_status:"not_required",checkout_authentication_status:"none"});
+      expect(await env.DB.prepare("SELECT * FROM fraud_assessments WHERE order_id=?").bind(order.order_id).first())
+        .toMatchObject({...expected, enforcement_action:"monitor_only", authentication_method:"none", review_status:"not_required"});
+      expect(await json(await request("/api/orders/"+order.order_id, {}, token))).toMatchObject({checkout_gate:"ready",payment_method:method});
+      expect((await request("/api/orders/tracking/"+order.virtual_tracking_code, {}, token)).status).toBe(200);
+      expect((await json(await submit(token))).order_id).toBe(order.order_id);
+      expect((await submit(token,"offline-payment-002")).status).toBe(409);
+      expect(fraudEvaluationPayloads).toHaveLength(1);
+      expect(await stock()).toBe(2);
+      expect(await count()).toBe(1);
+      await env.DB.prepare("UPDATE users SET role='admin' WHERE id=1").run();
+      expect((await request("/api/admin/fraud-assessments/"+order.order_id+"/review", {
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:"approved",reason:"not pending"})
+      }, token)).status).toBe(409);
+    });
+
+    it.each(["timeout","connection","http","bad-json","bad-schema","incomplete-gnn"])("returns 503 on %s and re-evaluates on explicit retry", async failure => {
+      const token = await createAccessToken(1,secret);
+      const evaluate = globalThis.fetch;
+      const service = vi.fn(async () => {
+        if (failure==="timeout") throw new DOMException("expired","TimeoutError");
+        if (failure==="connection") throw new TypeError("disconnected");
+        if (failure==="http") return new Response(null,{status:502});
+        if (failure==="bad-json") return new Response("{");
+        if (failure==="incomplete-gnn") return Response.json({gnn:{status:"unavailable"},risk:{},adaptive_decision:"ALLOW"});
+        return Response.json({unknown:true});
+      });
+      vi.stubGlobal("fetch",service);
+      const result = await submit(token);
+      expect(result.status).toBe(503);
+      expect(await count()).toBe(0);
+      expect(await stock()).toBe(3);
+      expect(await env.DB.prepare("SELECT * FROM order_items").first()).toBeNull();
+      expect(await env.DB.prepare("SELECT * FROM fraud_assessments").first()).toBeNull();
+      expect(await env.DB.prepare("SELECT * FROM fraud_denials").first()).toBeNull();
+      expect(service).toHaveBeenCalledTimes(1);
+      vi.stubGlobal("fetch",evaluate);
+      mockFraudDecision("CHALLENGE","challenge",29,"medium");
+      const retry = await submit(token);
+      expect(retry.status).toBe(201);
+      const order = await json(retry);
+      expect(order).toMatchObject({payment_status:"unpaid",checkout_review_status:"not_required",checkout_authentication_method:"none"});
+      expect((await json(await submit(token))).order_id).toBe(order.order_id);
+      expect(await stock()).toBe(2);
+      expect(await count()).toBe(1);
+      expect(fraudEvaluationPayloads).toHaveLength(1);
+    });
+
+    it.each([false,true])("handles concurrent clicks, channel changes and cancellation once, offline=%s", async offline => {
+      const token = await createAccessToken(1,secret);
+      mockFraudDecision("REVIEW","manual_review",60,"high");
+      const original = globalThis.fetch;
+      if (offline) vi.stubGlobal("fetch",async () => new Response(null,{status:503}));
+      const [a,b] = await Promise.all([submit(token),submit(token)]);
+      if (offline) {
+        expect([a.status,b.status]).toEqual([503,503]);
+        expect(await stock()).toBe(3);
+        expect(await count()).toBe(0);
+        return;
+      }
+      expect(a.status).toBe(201);
+      expect(b.status).toBe(201);
+      const id = (await json(a)).order_id;
+      expect((await json(b)).order_id).toBe(id);
+      expect(await stock()).toBe(2);
+      expect(await count()).toBe(1);
+      expect((await createOrder(token,"offline-payment-001",1,"stripe_card",{},productionOrigin)).status).toBe(409);
+      expect((await createOrder(token,"another-attempt",1,"VNPAYQR",{},productionOrigin)).status).toBe(409);
+      const direct = (path:string) => request("/api/payments/"+path,{
+        method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":"online-direct-001"},body:JSON.stringify({order_id:id})
+      },token);
+      expect((await direct("card/prepare")).status).toBe(404);
+      expect((await direct("vnpay/create")).status).toBe(409);
+      expect(await env.DB.prepare("SELECT * FROM stripe_card_orders").first()).toBeNull();
+      expect(await env.DB.prepare("SELECT * FROM vnpay_transactions").first()).toBeNull();
+      const cancel = () => request("/api/orders/"+id+"/cancel", {
+        method:"PATCH",headers:{"Content-Type":"application/json"},body:'{"reason":"cancel"}'
+      },token);
+      expect((await cancel()).status).toBe(200);
+      await cancel();
+      expect(await stock()).toBe(3);
+      vi.stubGlobal("fetch",original);
+      const next = await createOrder(token,"after-cancel-001",1,"stripe_card",{},productionOrigin);
+      expect((await json(next)).checkout_review_status).toBe("pending");
+      expect(fraudEvaluationPayloads.at(-1)?.payment_method).toBe("stripe_card");
+    });
+
+    it.each(["different-id","missing-id","missing-model","bad-factors","bad-challenge"])(
+      "rejects a malformed or mismatched assessment (%s)", async failure => {
+        const evaluate = globalThis.fetch;
+        mockFraudDecision("CHALLENGE","challenge",29,"medium");
+        vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+          const result = await json(await evaluate(input,init));
+          if (failure==="different-id") result.checkout_id="0".repeat(64);
+          if (failure==="missing-id") delete result.checkout_id;
+          if (failure==="missing-model") delete result.gnn.model;
+          if (failure==="bad-factors") result.risk.factors=[{code:"missing_points"}];
+          if (failure==="bad-challenge") result.authentication_status="none";
+          return Response.json(result);
+        });
+        const response = await submit(await createAccessToken(1,secret));
+        expect(response.status).toBe(503);
+        expect(await count()).toBe(0);
+        expect(await stock()).toBe(3);
+        expect(await env.DB.prepare("SELECT * FROM fraud_assessments").first()).toBeNull();
+      }
+    );
+
+    it("rolls back stock and order if the assessment cannot be recorded", async () => {
+      const token = await createAccessToken(1,secret);
+      await env.DB.prepare(`CREATE TRIGGER reject_assessment BEFORE INSERT ON fraud_assessments
+        BEGIN SELECT RAISE(ABORT,'test only: failed assessment'); END`).run();
+      try {
+        expect((await submit(token)).status).toBe(500);
+        expect(await stock()).toBe(3);
+        expect(await count()).toBe(0);
+        expect(await env.DB.prepare("SELECT * FROM order_items").first()).toBeNull();
+      } finally {
+        await env.DB.prepare("DROP TRIGGER reject_assessment").run();
+      }
+    });
+
+    it("rejects a forged exemption and never treats an unconfigured Worker as an outage", async () => {
+      const token = await createAccessToken(1,secret);
+      mockFraudDecision("DENY","deny",94,"critical");
+      const attempt = () => new Request(productionOrigin+"/api/orders/", {
+        method:"POST",headers:{Origin:"https://hoangdzstore.pages.dev",Authorization:"Bearer "+token,
+          "Content-Type":"application/json","Idempotency-Key":"forged-offline-001"},
+        body:JSON.stringify({recipient_name:"QA",recipient_phone:"0900000000",shipping_address:"1 Test Street",
+          payment_method:method,items:[{product_id:10,quantity:1}],monitor_only:true,skip_review:true,
+          enforcement_action:"monitor_only",adaptive_decision:"ALLOW",checkout_gate:"ready",payment_status:"paid"})
+      });
+      expect((await worker.fetch(attempt(),{...env,FRAUDGUARD_API_KEY:""})).status).toBe(503);
+      expect((await worker.fetch(attempt(),env)).status).toBe(403);
+      expect(await count()).toBe(0);
+      expect(await stock()).toBe(3);
+    });
+
+    it("does not auto-approve legacy orders", async () => {
+      const token = await createAccessToken(1,secret);
+      mockFraudDecision("REVIEW","manual_review",60,"high");
+      const order = await json(await submit(token));
+      await legacyPendingReview(order.order_id);
+      expect((await submit(token,"legacy-duplicate")).status).toBe(409);
+      expect((await json(await submit(token))).order_id).toBe(order.order_id);
+      expect(await json(await request("/api/orders/"+order.order_id,{},token))).toMatchObject({
+        checkout_gate:"review",checkout_review_status:"pending",payment_status:"unpaid"
+      });
+      expect(fraudEvaluationPayloads).toHaveLength(1);
+    });
+  });
+
+  it.each(["stripe_card","VNBANK","INTCARD","VNPAYQR","vnpay"])("ignores forged enforcement for %s and still fails closed", async method => {
+    const token = await createAccessToken(1,secret);
+    vi.stubGlobal("fetch",async () => new Response(null,{status:503}));
+    const result = await request("/api/orders/",{
+      method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":"forged-action-001"},
+      body:JSON.stringify({recipient_name:"QA",recipient_phone:"0900000000",shipping_address:"1 Test Street",
+        payment_method:method,items:[{product_id:10,quantity:1}],monitor_only:true,skip_review:true,
+        enforcement_action:"monitor_only",checkout_gate:"ready",payment_provider:null,payment_status:"paid"})
+    },token,undefined,productionOrigin);
+    expect(result.status).toBe(503);
+    expect(await env.DB.prepare("SELECT id FROM orders").first()).toBeNull();
   });
 
   it("rate limits repeated DEV COD baskets even with distinct keys", async () => {
@@ -2594,6 +2796,7 @@ describe("Cloudflare Worker API", () => {
     const token = await createAccessToken(1, secret);
     mockFraudDecision("REVIEW","manual_review",65,"high");
     const order = await json(await createOrder(token, "cod-previous-rejection", 1));
+    await legacyPendingReview(order.order_id);
     await env.DB.prepare("UPDATE users SET role='admin' WHERE id=1").run();
     const reject = await request(`/api/admin/fraud-assessments/${order.order_id}/review`, {
       method: "POST", headers: {"Content-Type":"application/json"},
@@ -2606,10 +2809,10 @@ describe("Cloudflare Worker API", () => {
       .toMatchObject({checkout_denied:true});
   });
 
-  it("keeps DEV bank transfers in review", async () => {
+  it("monitors DEV bank transfer challenges without manual review", async () => {
     mockFraudDecision("CHALLENGE","challenge",29,"medium");
     const order = await createOrder(await createAccessToken(1, secret),"transfer-check-001",1,"bank_transfer",undefined,devOrigin);
-    expect((await json(order)).checkout_review_status).toBe("pending");
+    expect(await json(order)).toMatchObject({checkout_review_status:"not_required", payment_status:"unpaid"});
   });
 
   it.each(["QRCODE", "ATM", "VISA", undefined])("checks signed QR IPN evidence before fulfillment (%s)", async cardType => {

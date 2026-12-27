@@ -52,12 +52,18 @@
         `;
     }
 
-    function safeProductQuantity(value, stock) {
-        const parsed = Number.parseInt(value, 10);
-        return Number.isFinite(parsed) ? Math.min(Math.max(1, parsed), Math.min(100, stock)) : 1;
-    }
-
-    function updateCart(product, quantity, buyNow) {
+    function updateCart(product, buyNow) {
+        const input = document.getElementById("product-quantity");
+        const quantity = input.valueAsNumber;
+        const status = document.getElementById("product-cart-status");
+        function invalid(message) {
+            status.textContent = message;
+            input.setAttribute("aria-invalid", "true");
+            input.focus();
+        }
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > Number(input.max)) {
+            return invalid(`Vui lòng nhập số lượng từ 1 đến ${input.max}.`);
+        }
         let cart;
         try {
             cart = JSON.parse(localStorage.getItem("hoangdz_cart") || "[]");
@@ -72,25 +78,35 @@
             return;
         }
         const existing = cart.find(item => Number(item.id) === product.id);
+        const count = Number(existing?.quantity || 0);
+        if (count + quantity > Number(input.max)) {
+            return invalid(`Giỏ đã có ${count} sản phẩm. Mỗi đơn được mua tối đa ${input.max} sản phẩm này.`);
+        }
         if (existing) {
-            existing.quantity = Math.min(Math.min(100, product.stock), Number(existing.quantity || 0) + quantity);
+            existing.quantity = count + quantity;
         } else {
             cart.push({ id: product.id, quantity });
         }
-        localStorage.setItem("hoangdz_cart", JSON.stringify(cart));
+        try {
+            localStorage.setItem("hoangdz_cart", JSON.stringify(cart));
+        } catch {
+            status.textContent = "Không lưu được giỏ hàng. Hãy kiểm tra quyền lưu trữ trên trình duyệt.";
+            return;
+        }
+        input.removeAttribute("aria-invalid");
+        status.textContent = "";
         if (buyNow) {
             window.location.assign(`index.html#checkout`);
             return;
         }
-        document.getElementById("product-cart-status").textContent =
-            `${product.name} đã được thêm vào giỏ hàng.`;
+        window.showAddedToCart(product, quantity, () => window.location.assign("index.html#cart"));
     }
 
     async function readCatalogProduct(canonicalProduct) {
         const apiBase = window.HOANGDZ_API_BASE_URL || "";
         if (!apiBase) return canonicalProduct;
         try {
-            const response = await fetch(`${apiBase}/api/products`, { cache: "no-store" });
+            const response = await fetch(`${apiBase}/api/products`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
             if (!response.ok) return canonicalProduct;
             const liveProducts = await response.json();
             if (!Array.isArray(liveProducts)) return canonicalProduct;
@@ -164,9 +180,13 @@
         const buyButton = document.getElementById("product-buy-now");
         addButton.disabled = stock === 0;
         buyButton.disabled = stock === 0;
-        const quantity = () => safeProductQuantity(quantityInput.value, stock);
-        addButton.addEventListener("click", () => updateCart(product, quantity(), false));
-        buyButton.addEventListener("click", () => updateCart(product, quantity(), true));
+        quantityInput.addEventListener("input", () => {
+            quantityInput.removeAttribute("aria-invalid");
+            document.getElementById("product-cart-status").textContent = "";
+        });
+        const add = buyNow => window.addStoreCartItem(() => updateCart(product, buyNow));
+        addButton.addEventListener("click", () => add(false));
+        buyButton.addEventListener("click", () => add(true));
 
         const relatedByBrand = catalog.filter(item =>
             item.id !== product.id && item.brand === product.brand).slice(0, 4);
@@ -189,7 +209,7 @@
             return;
         }
         try {
-            const response = await fetch("data/products.json", { cache: "no-cache" });
+            const response = await fetch("data/products.json", { cache: "no-cache", signal: AbortSignal.timeout(10000) });
             if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
             const catalog = await response.json();
             if (!Array.isArray(catalog)) throw new Error("Catalog format is invalid.");

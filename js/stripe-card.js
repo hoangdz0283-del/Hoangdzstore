@@ -1,4 +1,5 @@
 let stripeAvailable = false;
+let stripeWalletEnabled = false;
 let researchCard = false;
 let stripePublicKey;
 let stripeGeneration = 0;
@@ -7,17 +8,20 @@ let stripeFields = null;
 
 async function loadStripeAvailability() {
     try {
-        const response = await fetch(apiUrl("/api/payments/card/status"));
+        const response = await fetch(apiUrl("/api/payments/card/status"), {signal: AbortSignal.timeout(10000)});
         const config = await response.json();
         researchCard = config.research === true;
+        stripeWalletEnabled = response.ok && config.wallet_enabled === true;
         stripePublicKey = config.publishable_key;
         stripeAvailable = response.ok && config.enabled === true &&
             typeof stripePublicKey === "string" && stripePublicKey.startsWith("pk_test_");
     } catch (error) {
         console.warn("Không thể kiểm tra cấu hình Stripe Sandbox.", error);
         stripeAvailable = false;
+        stripeWalletEnabled = false;
     }
     document.getElementById("checkout-stripe-method").disabled = !stripeAvailable;
+    savedCards.setAvailable();
     document.getElementById("checkout-stripe-availability").textContent = stripeAvailable
         ? (researchCard ? "Mô phỏng 3DS nghiên cứu · không thu tiền" : "Nhập thẻ thử nghiệm an toàn qua Stripe")
         : "Thanh toán thẻ thử nghiệm hiện chưa khả dụng";
@@ -28,12 +32,16 @@ function loadStripeJs() {
         stripeLoader = new Promise((resolve, reject) => {
             const script = document.createElement("script");
             script.src = "https://js.stripe.com/v3/";
-            script.onload = () => resolve(window.Stripe);
-            script.onerror = () => {
+            function finish() {
+                clearTimeout(timer);
+                script.onload = script.onerror = null;
+                if (typeof window.Stripe === "function") return resolve(window.Stripe);
                 stripeLoader = null;
                 script.remove();
-                reject(new Error("Chưa tải được biểu mẫu thẻ của Stripe."));
-            };
+                reject(new Error("Chưa tải được biểu mẫu thẻ của Stripe. Hãy kiểm tra kết nối và chọn lại thẻ."));
+            }
+            const timer = setTimeout(finish, 15000);
+            script.onload = script.onerror = finish;
             document.head.appendChild(script);
         });
     }
@@ -41,6 +49,7 @@ function loadStripeJs() {
 }
 
 function resetStripeFields() {
+    savedCards.clearChoice();
     stripeGeneration++;
     const dialog = document.getElementById("research-card-dialog");
     if (dialog.open) dialog.close("cancel");
@@ -90,13 +99,17 @@ function mountCardFields(stripe, amount, orderId) {
         complete: {number: false, expiry: false, cvc: false}
     };
     document.getElementById("checkout-stripe-fields").hidden = false;
-    cardNumber.on("change", event => { stripeFields && (stripeFields.complete.number = event.complete); });
-    cardExpiry.on("change", event => { stripeFields && (stripeFields.complete.expiry = event.complete); });
-    cardCvc.on("change", event => { stripeFields && (stripeFields.complete.cvc = event.complete); });
+    const mounted = stripeFields;
+    for (const [key, element] of Object.entries({number:cardNumber,expiry:cardExpiry,cvc:cardCvc})) {
+        element.on("change", event => {
+            if (stripeFields === mounted) mounted.complete[key] = event.complete;
+        });
+    }
     cardNumber.on("loaderror", () => setCheckoutRiskStatus("Stripe chưa tải được biểu mẫu. Vui lòng kiểm tra kết nối rồi chọn lại thanh toán thẻ."));
     cardNumber.mount("#stripe-card-number");
     cardExpiry.mount("#stripe-card-expiry");
     cardCvc.mount("#stripe-card-cvc");
+    savedCards.loadChoices(stripeFields);
 }
 
 async function openStripePreview() {
@@ -117,10 +130,10 @@ async function openStripePreview() {
     }
 }
 
-function cardRequest(action, orderId, methodId) {
+function cardRequest(action, orderId, methodId, savedCardId) {
     return customerApiRequest("/api/payments/card/" + action, {
-        method: "POST", headers: {"X-Device-ID": checkoutDeviceId()},
-        body: JSON.stringify({order_id: orderId, payment_method_id: methodId})
+        method: "POST", signal: AbortSignal.timeout(20000), headers: {"X-Device-ID": checkoutDeviceId()},
+        body: JSON.stringify({order_id: orderId, payment_method_id: methodId, saved_card_id:savedCardId})
     });
 }
 
@@ -187,12 +200,30 @@ async function showCardResult(orderId, result) {
     }
 }
 
-async function runResearchCard(order, paymentMethodId, pending) {
+const researchInput = document.querySelector("#research-card-dialog input[name=verification]");
+const researchError = document.getElementById("research-code-error");
+researchInput.addEventListener("invalid", event => {
+    event.preventDefault();
+    researchError.hidden = false;
+    researchInput.setAttribute("aria-invalid", "true");
+    researchInput.focus();
+});
+function clearResearchError() {
+    researchError.hidden = true;
+    researchInput.removeAttribute("aria-invalid");
+}
+researchInput.addEventListener("input", clearResearchError);
+
+async function runResearchCard(order, paymentMethodId, pending, savedCardId, selection) {
+    const active = currentCheckoutGuard();
     const api = (action, body) => customerApiRequest("/api/payments/card/" + action, {
-        method: "POST", body: JSON.stringify({order_id: order.id, ...body})
+        method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({order_id: order.id, ...body})
     });
-    let result = pending || await api("research-start", {payment_method_id:paymentMethodId});
+    let result = pending || await api("research-start", savedCardId
+        ? {saved_card_id:savedCardId,selection} : {payment_method_id:paymentMethodId});
+    if (!active()) return;
     if (result.status === "research_pending") {
+        clearResearchError();
         const dialog = document.getElementById("research-card-dialog");
         const form = dialog.querySelector("form");
         document.getElementById("research-card-summary").textContent = `Đơn #${result.order_id} · ${formatPrice(result.amount)}`;
@@ -200,15 +231,27 @@ async function runResearchCard(order, paymentMethodId, pending) {
         dialog.returnValue = "cancel";
         const closed = new Promise(resolve => dialog.addEventListener("close", resolve, {once: true}));
         dialog.showModal();
+        // Only the Worker knows the original start time of a resumed challenge.
+        const expiry = setTimeout(() => dialog.close("expired"), 5 * 60 * 1000);
         await closed;
+        clearTimeout(expiry);
         const code = dialog.returnValue === "verify" ? form.elements.verification.value : null;
         form.reset();
+        if (!active()) return;
+        if (dialog.returnValue === "expired") {
+            resetStripeFields();
+            await ensureCardFields(order, Number(order.total_amount));
+            if (active()) setCheckoutRiskStatus("Phiên xác thực đã hết hạn. Hãy nhập lại thông tin thẻ.");
+            return;
+        }
         result = await api("research", {attempt_id: result.attempt_id, code});
     }
+    if (!active()) return;
     resetStripeFields();
     if (location.hash !== "#checkout" || resumedCheckoutOrder?.id !== order.id) return;
     if (result.status === "research_completed") return continueCheckoutOrder(order.id);
     await ensureCardFields(order, Number(order.total_amount));
+    if (!active()) return;
     setCheckoutRiskStatus(
         result.status === "research_cancelled"
             ? "Bạn đã hủy xác thực thẻ. Vui lòng nhập lại thông tin thẻ. Giỏ hàng và địa chỉ nhận hàng vẫn được giữ."
@@ -218,12 +261,18 @@ async function runResearchCard(order, paymentMethodId, pending) {
 }
 
 async function advanceStripeCheckout(order) {
+    const active = currentCheckoutGuard();
     try {
-        const prepared = await cardRequest("prepare", order.id);
+        if (!savedCards.canContinue()) return;
+        const saved = savedCards.selected() || undefined;
+        const prepared = await cardRequest("prepare", order.id, undefined, saved);
+        if (!active() || (saved && saved !== savedCards.selected())) return;
         if (prepared.status === "research_pending") return await runResearchCard(order,null,prepared);
         if (prepared.status === "research_completed") return await continueCheckoutOrder(order.id);
         if (prepared.status === "requires_confirmation") {
-            return await showCardResult(order.id, await cardRequest("finish", order.id));
+            const finished = await cardRequest("finish", order.id);
+            if (active()) await showCardResult(order.id, finished);
+            return;
         }
         if (prepared.status === "requires_action") {
             const createStripe = await loadStripeJs();
@@ -232,9 +281,10 @@ async function advanceStripeCheckout(order) {
             return await finishStripeAction(stripe, order.id, prepared);
         }
         if (prepared.status === "research_card_required") {
+            if (saved) return await runResearchCard(order,null,null,saved,prepared.selection);
             if (!await ensureCardFields(order, Number(order.total_amount))) return;
             const paymentMethodId = await createCardPaymentMethod();
-            if (!paymentMethodId) return;
+            if (!active() || !paymentMethodId) return;
             return await runResearchCard(order,paymentMethodId);
         }
         if (prepared.status !== "requires_payment_method") {
@@ -242,14 +292,17 @@ async function advanceStripeCheckout(order) {
         }
         if (!await ensureCardFields(order, Number(prepared.amount))) return;
         const paymentMethodId = await createCardPaymentMethod();
-        if (!paymentMethodId) return;
+        if (!active() || !paymentMethodId) return;
         const result = await cardRequest("confirm", order.id, paymentMethodId);
+        if (!active()) return;
         if (result.status === "requires_action") return await finishStripeAction(stripeFields.stripe, order.id, result);
         await showCardResult(order.id, result);
     } catch (error) {
-        const message = error.message || "Không thể tiếp tục thanh toán thẻ.";
+        if (!active()) return;
+        const message = checkoutErrorText(error);
         resetStripeFields();
         await continueCheckoutOrder(order.id);
+        if (!active()) return;
         if (!resumedCheckoutOrder?.checkout_denied && resumedCheckoutOrder?.checkout_review_status !== "pending" &&
             !separateCheckoutGate(resumedCheckoutOrder) &&
             resumedCheckoutOrder?.payment_method === "stripe_card") {
@@ -260,9 +313,11 @@ async function advanceStripeCheckout(order) {
 }
 
 async function finishStripeAction(stripe, orderId, intent) {
+    const active = currentCheckoutGuard();
     const action = await stripe.handleNextAction({clientSecret: intent.client_secret});
+    if (!active()) return;
     const result = await cardRequest(action.error ? "check" : "finish", orderId);
-    await showCardResult(orderId, result);
+    if (active()) await showCardResult(orderId, result);
 }
 
 async function handleStripeReturn() {
